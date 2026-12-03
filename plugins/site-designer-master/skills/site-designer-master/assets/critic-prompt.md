@@ -37,6 +37,18 @@ greys tinted toward the brand, or dead grey? Is a shadow two soft layers that ar
 with a dark border? In the frames over time, does every menu grow from the control that opened it, or fade up
 from nowhere?
 
+## 3a. The phone, beside real ones
+
+When the folder has `phone-compare.png`, it shows this site's first phone screen beside real sites' phone screens,
+all at one image pixel per CSS pixel. A squeezed phone layout looks normal alone and small beside a real one. Compare
+the body text, the headline, the space between things and how many things share one screen: in the same family, or
+visibly smaller and fuller? Smaller type or more parts per screen than the real ones is a finding; the fix makes this
+screen do less, never shrinks it to fit.
+
+Then in every `page-*-375.png`, each section runs in one direction: it stacks down the page, or it is one sideways
+row of a set (dishes, products, rooms) with the next item's edge showing. Text cards two or three across at 375, or
+a desktop grid squeezed into small tiles, is a finding. Photo-only grids may sit two across.
+
 ## 3b. Against the system
 
 When the folder has `system-1440.png`, it shows every colour, type size, space and corner the site is made from.

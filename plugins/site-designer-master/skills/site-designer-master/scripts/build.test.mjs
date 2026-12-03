@@ -115,7 +115,7 @@ test('a normal build has no tweak panel and no review page; a dev build has both
   for (const f of ['tweaks.js', 'tweaks.css', '_review/index.html']) assert.ok(fs.existsSync(path.join(dev, f)), f);
   assert.match(read(dev, 'about/index.html'), /<script src="\.\.\/tweaks\.js" defer><\/script>/);
   const review = read(dev, '_review/index.html');
-  for (const s of ['disabled', 'aria-busy="true"', 'aria-invalid="true"', 'data-state="empty"', 'data-state="error"', 'data-state="success"', 'skeleton']) assert.ok(review.includes(s), s);
+  for (const s of ['disabled', 'aria-busy="true"', 'aria-invalid="true"', 'data-state="empty"', 'data-state="error"', 'data-state="success"', 'skeleton', 'class="rail"', 'dialog class="sheet"', 'data-sheet="review-sheet"', 'data-state="no-results"']) assert.ok(review.includes(s), s);
 });
 
 test('data placeholders come from data.json and --data values override them', () => {

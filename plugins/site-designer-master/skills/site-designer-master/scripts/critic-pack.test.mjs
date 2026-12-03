@@ -58,3 +58,45 @@ test('the critic is told to judge pages against the system page when the pack ha
   assert.match(md, /system-1440\.png/);
   assert.match(md, /drifts from the system/i);
 });
+
+test('phone references: the user picks first, then marked yardsticks (one light, one dark), then a plain family', async () => {
+  const { phoneRefs } = await import('./critic-pack.mjs');
+  const lib = tmp();
+  fs.mkdirSync(path.join(lib, 'pack', 'sites'), { recursive: true });
+  const site = (id, family, colour, extra = {}, phone = true) => {
+    for (const f of [`${id}.webp`, ...(phone ? [`${id}-phone.webp`] : [])]) fs.writeFileSync(path.join(lib, 'pack', 'sites', f), 'x');
+    return { id, shelf: 'sites', url: 'https://example.org/', description: 'd', bestUse: [], tags: { family, type: 'sans', colour, density: 3 }, added: '2026-12-03', preview: `sites/${id}.webp`, ...(phone ? { phone: `sites/${id}-phone.webp` } : {}), ...extra };
+  };
+  const all = [site('poster', 'type-poster', 'dark'), site('dark-1', 'other', 'dark', { phoneYardstick: true }), site('dark-2', 'other', 'dark', { phoneYardstick: true }), site('light-1', 'other', 'light', { phoneYardstick: true }), site('picked', 'giant-wordmark', 'light'), site('plain', 'split-text-media', 'light'), site('nophone', 'split-text-media', 'light', {}, false)];
+  const write = (entries) => fs.writeFileSync(path.join(lib, 'sites.json'), JSON.stringify({ shelf: 'sites', entries }));
+  write(all);
+  const work = tmp();
+  fs.mkdirSync(path.join(work, 'own'));
+  fs.writeFileSync(path.join(work, 'own', 'p.webp'), 'x');
+  fs.writeFileSync(path.join(work, 'own', 'own.json'), JSON.stringify([{ id: 'own-1', own: 'link', phone: '../../escape/p.webp' }]));
+  const name = (f) => path.basename(f);
+  assert.deepEqual(phoneRefs({ taste: { picks: [{ id: 'own-1' }, { id: 'picked' }, { id: 'nophone' }] }, work, libraryDir: lib }).map(name), ['p.webp', 'picked-phone.webp']);
+  assert.ok(phoneRefs({ taste: { picks: [{ id: 'own-1' }] }, work, libraryDir: lib })[0].startsWith(path.join(work, 'own')), 'an own picture stays inside own/');
+  assert.deepEqual(phoneRefs({ taste: { picks: [{ id: 'nophone' }] }, libraryDir: lib }).map(name), ['light-1-phone.webp', 'dark-1-phone.webp']);
+  write(all.filter((e) => !e.phoneYardstick));
+  assert.deepEqual(phoneRefs({ libraryDir: lib }).map(name), ['plain-phone.webp'], 'never a poster or a wordmark as a fallback');
+});
+
+test('the pack sets our phone screen beside real ones at one pixel per CSS pixel', { skip }, async () => {
+  const { decodePng } = await import('./lib/png.mjs');
+  const { phoneRefs } = await import('./critic-pack.mjs');
+  const site = tmp();
+  buildSite(path.join(SKILL_DIR, 'scripts', 'fixtures', 'site-src'), site);
+  const refs = phoneRefs({});
+  if (refs.length < 2) return; // the picture pack is not on this machine
+  const out = tmp();
+  const res = criticPack(site, { brief: {}, out, refs });
+  assert.ok(res.files.includes('phone-compare.png'));
+  const img = decodePng(fs.readFileSync(path.join(out, 'phone-compare.png')));
+  assert.equal(img.width, 32 + 375 + 2 * (32 + 390));
+  assert.equal(img.height, 32 + 24 + 844);
+  const md = fs.readFileSync(path.join(out, 'index.md'), 'utf8');
+  assert.match(md, /phone-compare\.png/);
+  assert.match(md, /never shrinks it to fit/);
+  assert.match(md, /each section runs in one direction/);
+});

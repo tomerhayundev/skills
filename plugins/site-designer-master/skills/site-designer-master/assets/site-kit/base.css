@@ -50,6 +50,28 @@ form button { margin-block-start: var(--space-5, 20px); }
 [hidden] { display: none !important; }
 [data-sent] > :first-child { margin-block-start: 0; }
 [data-sent]:focus { outline: none; }
+/* On a phone each section runs one way: it stacks, or it is one sideways row of a set (dishes, products, rooms).
+   <ul class="rail" role="list" tabindex="0" aria-label="..."> : the next item's edge shows, items snap, nothing moves
+   by itself, keyboard users scroll it, and the page itself never scrolls sideways. From 768px it is a grid. */
+.rail { display: grid; grid-auto-flow: column; grid-auto-columns: min(80%, 320px); gap: var(--space-4, 16px); overflow: auto hidden; overscroll-behavior-inline: contain; scroll-snap-type: inline mandatory; margin: 0; padding: 0 0 var(--space-2, 8px); list-style: none; }
+.rail > * { scroll-snap-align: start; min-inline-size: 0; }
+.rail:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 4px; }
+@media (min-width: 768px) { .rail { grid-auto-flow: row; grid-auto-columns: auto; grid-template-columns: repeat(auto-fill, minmax(min(240px, 100%), 1fr)); overflow: visible; scroll-snap-type: none; } }
+
+/* A choice that keeps the visitor where they are (a size, a filter, a time): <dialog class="sheet" id="..."> opened by
+   <button data-sheet="..."> and closed by [data-close]. showModal() holds focus and closes on Escape. On a phone it rises
+   from the bottom edge, inside thumb reach; wider, it is a box in the middle. A visible close and one done button. */
+dialog.sheet { border: 0; padding: var(--space-5, 20px); inline-size: min(32rem, 100% - 32px); max-block-size: 85svh; overflow: auto; background: var(--color-surface); color: var(--color-ink); border-radius: var(--radius-2, 6px); }
+dialog.sheet::backdrop { background: rgb(0 0 0 / 0.4); }
+@media (max-width: 767px) {
+  dialog.sheet { margin: auto 0 0; inline-size: 100%; max-inline-size: 100%; border-end-start-radius: 0; border-end-end-radius: 0; padding-block-end: calc(var(--space-5, 20px) + env(safe-area-inset-bottom)); transition: transform calc(220ms * var(--motion-scale, 1)) cubic-bezier(0.16, 1, 0.3, 1); }
+  @starting-style { dialog.sheet[open] { transform: translateY(24px); } }
+}
+
+/* A task page (a step of a booking, order or checkout: <section class="task">): on a phone the menu steps back and
+   the header keeps the logo, which leads home, so nothing pulls the visitor out halfway. The step has its own back link. */
+@media (max-width: 767px) { body:has(.task) .nav-toggle, body:has(.task) .site-nav { display: none; } }
+
 /* States. Every site has them; the development build shows each one on /_review/. */
 .button:hover, .button.is-hover { filter: brightness(0.92); }
 .button:active, .button.is-active { transform: translateY(1px); }

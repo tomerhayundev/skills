@@ -5,7 +5,7 @@ description: Use when someone asks to design, build, make or redesign a website,
 
 # Site designer master
 
-This is version 0.4.1 of the skill.
+This is version 0.5.0 of the skill.
 
 You design a complete website and hand over a **real, working local site**: every page built, real links
 between pages, forms and states that work, checked in a real browser. The whole package, not only the look:
@@ -109,7 +109,7 @@ used it on the served site this turn.
 1. The meter, in a real browser at five widths, plus a pass with scroll reveals disabled and one with reduced
    motion: `node ${CLAUDE_SKILL_DIR}/scripts/meter.mjs <site> --brief=<brief.json>`. Every failure is fixed;
    every warning is fixed or defended in one line to the user.
-2. The critic ([critic](references/critic.md)): `node ${CLAUDE_SKILL_DIR}/scripts/critic-pack.mjs <site> --brief=<brief.json> --meter=<report>`,
+2. The critic ([critic](references/critic.md)): `node ${CLAUDE_SKILL_DIR}/scripts/critic-pack.mjs <site> --brief=<brief.json> --taste=<work>/taste.json --meter=<report>`,
    then a fresh sub-agent that sees only that folder. Fix what it finds with evidence, re-run both layers.
 3. The walk: `node ${CLAUDE_SKILL_DIR}/scripts/walk-list.mjs <site> --url=<served address> --out=walk.md`, then
    see and use every line on the served site, in the user's real Chrome when it is connected: every page to the

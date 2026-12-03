@@ -1,10 +1,12 @@
 # The critic
 
 ```
-node ${CLAUDE_SKILL_DIR}/scripts/critic-pack.mjs <site> --brief=<src>/brief.json --meter=<meter-report.txt> --out=<work>/_critic
+node ${CLAUDE_SKILL_DIR}/scripts/critic-pack.mjs <site> --brief=<src>/brief.json --taste=<work>/taste.json --meter=<meter-report.txt> --out=<work>/_critic
 ```
 
-The pack holds the first screen at 375 and 1440, every page in full at both widths, and `index.md`: the
+The pack holds the first screen at 375 and 1440, every page in full at both widths, `phone-compare.png` (our
+first phone screen beside the phone pictures of the user's picks, or of two plain library sites when the picks
+have none, all at one pixel per CSS pixel, so a squeezed phone screen shows), and `index.md`: the
 critic's brief (`assets/critic-prompt.md`), the site brief with the user's picks, and the meter's report.
 
 Give that folder to a **fresh sub-agent** with no other context: "Read index.md and judge the site as it

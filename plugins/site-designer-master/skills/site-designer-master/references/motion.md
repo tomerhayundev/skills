@@ -24,7 +24,7 @@ that lands well. Animating everything on load and on scroll is not more care; it
 | --- | --- |
 | With reduced motion on, nothing keeps moving: the final state shows. The site kit already stops CSS animation; script animations (`element.animate`, canvas loops) must check `matchMedia('(prefers-reduced-motion: reduce)')`. | REDUCED_MOTION (a pass with the browser's reduced-motion switch on) |
 | Content is visible by default. A scroll reveal starts from visible and adds its hidden start state only after its script runs, so a failed or blocked script never leaves text invisible. | CONTENT_HIDDEN_AT_REST (a pass with scroll observers disabled) |
-| Carousels: avoid. If one is used: previous, next and pause controls, no auto-rotation, or it stops on hover, on focus and with reduced motion. | the critic |
+| Carousels: avoid. If one is used: previous, next and pause controls, no auto-rotation, or it stops on hover, on focus and with reduced motion. A sideways row the visitor scrolls by hand (the kit's `.rail`, see [responsive](responsive.md)) is not a carousel: nothing moves by itself. | the critic |
 
 ## A safe reveal
 

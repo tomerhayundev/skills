@@ -14,6 +14,7 @@ states that are hard to reach by clicking. Add every component the site uses to 
 | Feedback within 100 ms of a click; anything over about 1 s shows progress. | |
 | Confirm only what cannot be undone. | |
 | A dialog moves focus in, keeps it there, closes on Escape and returns focus; never use a dialog for what could be a page. No newsletter popup on the first visit. | keyboard walk |
+| **A choice that keeps the visitor in place is a bottom sheet on a phone**: picking a size, a filter or a time should not leave the page, so it opens the kit's `dialog.sheet`, rising from the bottom edge inside thumb reach, with a title, a visible close and one done button, the page dimmed behind. Wider, the same sheet is a box in the middle. | the walk at 375: open, choose, close with the button, Escape and a tap behind |
 | Control sizes: at least 24x24px everywhere, 44px tall on touch for buttons, inputs and selects. | meter rules TARGET_SIZE and TARGET_TOUCH |
 | **Every action answers three questions**: what just happened, can I take it back, what do I do next. What tools skip most often is exactly this: status, undo, recovery. | the walk |
 | **The bad moments are designed**: a form that did not go through keeps what was typed and offers a way forward (try again, call, write); a failed payment or booking says what to check and who to contact. Handled well, a failure leaves people as happy as no failure. | the walk's break-it list |
@@ -21,3 +22,4 @@ states that are hard to reach by clicking. Add every component the site uses to 
 | **One pattern per situation across every page**: the same sent message, the same error, the same empty state, the same limit. A site that is 20 pages that do not agree feels like 20 products. | the critic, comparing pages |
 | **Never a blank start**: a list, a form or an area that starts empty opens on a sample, a suggestion or a started item, with one button to make it the visitor's own; teach where the thing is used, never in a tour before it. | the walk |
 | **Numbers come with a sentence**: every figure or chart a visitor sees says what it means and what to do ("Your busiest day was Thursday"); an empty result says why it is empty and gives the one action that fills it. | the critic |
+| **A search that finds nothing** says the words that found nothing, offers a near spelling or the most-asked items, and a clear way back (clear the search, or the full list). Never a bare "No results". | the walk: search for a misspelled word |

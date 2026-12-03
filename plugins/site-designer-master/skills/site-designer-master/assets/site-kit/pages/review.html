@@ -29,4 +29,19 @@
   <div class="state" data-state="error" role="alert"><h3>That did not work</h3><p>The message was not sent. Check the connection and press send again; nothing you typed was lost.</p></div>
   <div class="state" data-state="success" role="status"><h3>Sent</h3><p>Thank you. A reply comes by email within two working days.</p></div>
   <div class="state" data-state="loading" aria-busy="true"><div class="skeleton" style="block-size: 1.2em; inline-size: 60%"></div><div class="skeleton" style="block-size: 1em; inline-size: 90%"></div><div class="skeleton" style="block-size: 1em; inline-size: 80%"></div></div>
+
+  <h2>A sideways row (phone) and a bottom sheet</h2>
+  <ul class="rail" role="list" tabindex="0" aria-label="Sample items">
+    <li class="state"><h3>First item</h3><p>On a phone the next item's edge shows; on a wider screen this is a grid.</p></li>
+    <li class="state"><h3>Second item</h3><p>Items snap as they are scrolled by hand.</p></li>
+    <li class="state"><h3>Third item</h3><p>Nothing moves by itself.</p></li>
+    <li class="state"><h3>Fourth item</h3><p>The page itself never scrolls sideways.</p></li>
+  </ul>
+  <p><button type="button" data-sheet="review-sheet">Choose a time</button></p>
+  <dialog class="sheet" id="review-sheet" aria-labelledby="review-sheet-title">
+    <h3 id="review-sheet-title">Choose a time</h3>
+    <p>On a phone this rises from the bottom edge; wider, it sits in the middle.</p>
+    <p class="review-row"><button class="button" type="button" data-close>Done</button> <button type="button" data-close>Close</button></p>
+  </dialog>
+  <div class="state" data-state="no-results" role="status"><h3>Nothing matches "focacia"</h3><p>Did you mean "focaccia"? Or <a href="#">see the whole menu</a>.</p></div>
 </section>
