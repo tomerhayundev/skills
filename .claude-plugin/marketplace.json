@@ -350,6 +350,30 @@
         "research",
         "learning"
       ]
+    },
+    {
+      "name": "blender-master",
+      "description": "Blender from a raw ask: product stills, loops and clips, web 3D files (GLB) and AI-model passes, built from free CC0 libraries and checked by eye.",
+      "source": "./plugins/blender-master",
+      "author": {
+        "name": "Tomer Hayun",
+        "url": "https://github.com/tomerhayundev"
+      },
+      "category": "development",
+      "keywords": [
+        "blender",
+        "3d",
+        "render",
+        "product-shot",
+        "animation",
+        "cycles",
+        "glb",
+        "ai-video",
+        "depth-pass",
+        "cc0-assets"
+      ],
+      "homepage": "https://github.com/tomerhayundev/skills/tree/main/plugins/blender-master",
+      "license": "CC-BY-ND-4.0"
     }
   ],
   "renames": {

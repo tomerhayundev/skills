@@ -1,0 +1,1696 @@
+"""bm: small helpers for building and rendering Blender scenes from a script (Blender 4.2 LTS to 5.x).
+
+Use it inside Blender's Python, headless or in a live session:
+
+    blender -b --factory-startup --python my_scene.py -- --out renders/
+
+    import sys; sys.path.insert(0, r"<this folder>")
+    import bm
+    bm.reset()
+    bm.gpu()                       # OptiX > CUDA > HIP > Metal > oneAPI, else CPU; returns what it chose
+    bm.cycles(samples=128)         # or bm.eevee(64)
+    bm.colour()                    # AgX, base contrast
+    ...
+    bm.render_still("renders/hero.png")
+
+Every helper takes real-world metres. Names changed between Blender versions (Principled BSDF inputs in 4.0, the
+compositor and the sky texture in 5.0, layered actions in 4.4); each helper tries the new name and falls back.
+Nothing here needs the compositor: the AI passes (clay, depth, normal, mask) are rendered by swapping materials,
+which works the same in Cycles and EEVEE and in every version.
+"""
+import math
+import os
+
+import bpy
+from mathutils import Vector
+
+# ---------------------------------------------------------------------------------------------------------------
+# Scene
+
+
+def reset(unit_scale=1.0, fps=30, size=(1920, 1080)):
+    """An empty scene in metres: every object and datablock removed, frame rate and size set. Headless runs only:
+    never in the user's open Blender (a live MCP session is their work; it would wipe their file)."""
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    sc = bpy.context.scene
+    sc.unit_settings.system = "METRIC"
+    sc.unit_settings.scale_length = unit_scale
+    sc.render.fps = fps
+    sc.render.resolution_x, sc.render.resolution_y = size
+    sc.render.resolution_percentage = 100
+    return sc
+
+
+def collection(name, parent=None):
+    """A collection by name (made once), linked under the scene or a parent collection."""
+    col = bpy.data.collections.get(name) or bpy.data.collections.new(name)
+    parent = parent or bpy.context.scene.collection
+    if col.name not in [c.name for c in parent.children]:
+        parent.children.link(col)
+    return col
+
+
+def link(ob, col=None):
+    col = col or bpy.context.scene.collection
+    for c in list(ob.users_collection):
+        c.objects.unlink(ob)
+    col.objects.link(ob)
+    return ob
+
+
+def parent(child, par):
+    """Parent `child` to `par` and keep it exactly where it is. Setting .parent alone, or .matrix_world before the
+    parent's own matrix is updated, silently moves the child (a light ended up inside the product)."""
+    bpy.context.view_layer.update()
+    mw = child.matrix_world.copy()
+    child.parent = par
+    child.matrix_parent_inverse = par.matrix_world.inverted()
+    bpy.context.view_layer.update()
+    child.matrix_world = mw
+    return child
+
+
+def bounds(objs):
+    """World-space (min, max, centre, size) of the given objects' bounding boxes."""
+    bpy.context.view_layer.update()
+    pts = [o.matrix_world @ Vector(c) for o in objs if o.type in {"MESH", "CURVE", "FONT", "META", "SURFACE"} for c in o.bound_box]
+    if not pts:
+        return Vector(), Vector(), Vector(), Vector()
+    lo = Vector((min(p.x for p in pts), min(p.y for p in pts), min(p.z for p in pts)))
+    hi = Vector((max(p.x for p in pts), max(p.y for p in pts), max(p.z for p in pts)))
+    return lo, hi, (lo + hi) / 2, hi - lo
+
+
+# ---------------------------------------------------------------------------------------------------------------
+# Render settings
+
+
+def gpu(prefer=("OPTIX", "CUDA", "HIP", "METAL", "ONEAPI")):
+    """Turn on the best GPU for Cycles. Headless Blender starts on the CPU unless a script does this."""
+    sc = bpy.context.scene
+    try:
+        prefs = bpy.context.preferences.addons["cycles"].preferences
+    except KeyError:
+        return "CPU"
+    for kind in prefer:
+        try:
+            prefs.compute_device_type = kind
+        except TypeError:
+            continue
+        prefs.get_devices()
+        devs = [d for d in prefs.devices if d.type == kind]
+        if devs:
+            for d in prefs.devices:
+                d.use = d.type == kind
+            sc.cycles.device = "GPU"
+            return kind
+    sc.cycles.device = "CPU"
+    return "CPU"
+
+
+def cycles(samples=128, noise=0.01, denoise=True, bounces=None, motion_blur=False):
+    """Cycles with adaptive sampling and the denoiser. 64-128 samples + denoise is enough for most product stills;
+    glass, caustics and dim interiors want 256-1024."""
+    sc = bpy.context.scene
+    sc.render.engine = "CYCLES"
+    c = sc.cycles
+    c.samples = samples
+    c.use_adaptive_sampling = True
+    c.adaptive_threshold = noise
+    c.use_denoising = denoise
+    for attr, val in (("denoiser", "OPENIMAGEDENOISE"), ("denoising_input_passes", "RGB_ALBEDO_NORMAL")):
+        try:
+            setattr(c, attr, val)
+        except (TypeError, AttributeError):
+            pass
+    try:
+        c.denoising_use_gpu = True
+    except AttributeError:
+        pass
+    if bounces:
+        c.max_bounces = bounces
+    sc.render.use_motion_blur = motion_blur
+    sc.render.use_persistent_data = True  # keep the scene on the GPU between frames: clips render much faster
+    try:
+        c.use_animated_seed = True  # a new noise pattern per frame: a fixed one sticks to the lens in a clip
+    except AttributeError:
+        pass
+    return sc
+
+
+def eevee(samples=64, raytracing=True):
+    """EEVEE (Next in 4.2+): seconds a frame, good for previews, stylised looks and long clips."""
+    sc = bpy.context.scene
+    for eng in ("BLENDER_EEVEE_NEXT", "BLENDER_EEVEE"):
+        try:
+            sc.render.engine = eng
+            break
+        except TypeError:
+            continue
+    ee = sc.eevee
+    ee.taa_render_samples = samples
+    for attr, val in (("use_raytracing", raytracing), ("use_shadows", True), ("use_gtao", True)):
+        if hasattr(ee, attr):
+            setattr(ee, attr, val)
+    return sc
+
+
+def colour(view="AgX", look="Base Contrast", exposure=0.0, gamma=1.0):
+    """Colour management. AgX (4.0+) rolls highlights off like film; Filmic on older files; 'Standard' only for
+    flat data passes (depth, masks, normals) and graphics that must keep exact colours."""
+    vs = bpy.context.scene.view_settings
+    try:
+        vs.view_transform = view
+    except TypeError:
+        vs.view_transform = "Filmic"
+    for cand in (f"{vs.view_transform} - {look}", look, "None"):
+        try:
+            vs.look = cand
+            break
+        except TypeError:
+            continue
+    vs.exposure = exposure
+    vs.gamma = gamma
+
+
+def output(path=None, fmt="PNG", rgba=False, depth="8"):
+    sc = bpy.context.scene
+    im = sc.render.image_settings
+    try:
+        im.media_type = "IMAGE"  # 5.x splits images from video
+    except (AttributeError, TypeError):
+        pass
+    im.file_format = fmt
+    im.color_mode = "RGBA" if rgba else "RGB"
+    if hasattr(im, "color_depth") and fmt in {"PNG", "TIFF", "OPEN_EXR"}:
+        try:
+            im.color_depth = depth
+        except TypeError:
+            pass
+    sc.render.film_transparent = rgba
+    if path:
+        sc.render.filepath = os.path.abspath(path)  # a relative path is read from Blender's own folder, not yours
+
+
+def render_still(path, frame=None, rgba=False):
+    """Render one frame to a PNG and return its path."""
+    sc = bpy.context.scene
+    if frame is not None:
+        sc.frame_set(frame)
+    output(path, rgba=rgba)
+    os.makedirs(os.path.dirname(os.path.abspath(path)) or ".", exist_ok=True)
+    bpy.ops.render.render(write_still=True)
+    return path
+
+
+def render_frames(folder, start=None, end=None, step=1, rgba=False):
+    """Render a PNG sequence (folder/0001.png ...). Encode it afterwards with ffmpeg (see encode.py): a sequence
+    survives a crash halfway, a video file does not."""
+    sc = bpy.context.scene
+    if start is not None:
+        sc.frame_start = start
+    if end is not None:
+        sc.frame_end = end
+    sc.frame_step = step
+    os.makedirs(folder, exist_ok=True)
+    output(os.path.join(folder, "####"), rgba=rgba)
+    bpy.ops.render.render(animation=True)
+    return folder
+
+
+# ---------------------------------------------------------------------------------------------------------------
+# Materials
+
+
+def node(nt, kind):
+    """The first node of a type in a tree ('BSDF_PRINCIPLED', 'BACKGROUND', 'OUTPUT_MATERIAL', 'OUTPUT_WORLD').
+    Never look nodes up by name: default names are translated when Blender runs in another language."""
+    return next((n for n in nt.nodes if n.type == kind), None)
+
+
+def _nodes(idblock):
+    """Make sure a material or world has its node tree (5.x always has one; `use_nodes` is deprecated there)."""
+    if getattr(idblock, "node_tree", None) is None:
+        idblock.use_nodes = True
+    return idblock.node_tree
+
+_ALIASES = {
+    "Subsurface": ("Subsurface Weight", "Subsurface"),
+    "Specular": ("Specular IOR Level", "Specular"),
+    "Transmission": ("Transmission Weight", "Transmission"),
+    "Coat": ("Coat Weight", "Clearcoat"),
+    "Coat Roughness": ("Coat Roughness", "Clearcoat Roughness"),
+    "Sheen": ("Sheen Weight", "Sheen"),
+    "Emission": ("Emission Color", "Emission"),
+}
+
+
+def _set(node, name, value):
+    for n in _ALIASES.get(name, (name,)):
+        if n in node.inputs:
+            node.inputs[n].default_value = value
+            return True
+    return False
+
+
+# Starting points measured against reference photos; tune by eye. Colours are linear RGB, roughness 0-1.
+PRESETS = {
+    "ceramic_glazed": dict(base=(0.85, 0.84, 0.80), rough=0.08, coat=0.6, coat_rough=0.03),
+    "ceramic_matte": dict(base=(0.78, 0.76, 0.72), rough=0.62),
+    "porcelain": dict(base=(0.90, 0.90, 0.88), rough=0.18, subsurface=0.05),
+    "concrete": dict(base=(0.42, 0.41, 0.39), rough=0.88, bump=0.35, noise_scale=180),
+    "plastic_gloss": dict(base=(0.05, 0.25, 0.8), rough=0.18),
+    "plastic_matte": dict(base=(0.6, 0.6, 0.6), rough=0.55),
+    "rubber": dict(base=(0.02, 0.02, 0.02), rough=0.75),
+    "metal_polished": dict(base=(0.91, 0.92, 0.92), metal=1.0, rough=0.08),
+    "metal_brushed": dict(base=(0.85, 0.85, 0.86), metal=1.0, rough=0.32, aniso=0.6),
+    "gold": dict(base=(1.0, 0.77, 0.34), metal=1.0, rough=0.18),
+    "copper": dict(base=(0.95, 0.64, 0.54), metal=1.0, rough=0.25),
+    "glass": dict(base=(1, 1, 1), rough=0.0, transmission=1.0, ior=1.45),
+    "glass_frosted": dict(base=(1, 1, 1), rough=0.35, transmission=1.0, ior=1.45),
+    "water": dict(base=(1, 1, 1), rough=0.02, transmission=1.0, ior=1.333),
+    "wood_light": dict(base=(0.55, 0.38, 0.22), rough=0.55, grain=0.65),
+    "walnut_oiled": dict(base=(0.16, 0.075, 0.035), rough=0.5, grain=0.45, coat=0.08, coat_rough=0.45),
+    "fabric": dict(base=(0.35, 0.33, 0.30), rough=0.9, sheen=0.6),
+    "paper": dict(base=(0.88, 0.87, 0.84), rough=0.8, subsurface=0.02),
+    "skin": dict(base=(0.80, 0.55, 0.45), rough=0.45, subsurface=0.25),
+    "clay": dict(base=(0.6, 0.6, 0.6), rough=0.7),
+}
+
+
+def srgb(c):
+    """A colour as people give it (a hex '#7d8f78' or 0-255 / 0-1 sRGB triple) to the linear RGB Blender's API
+    wants. Passing a hex or picker value straight into a socket makes every colour pale and washed out."""
+    if isinstance(c, str):
+        h = c.lstrip("#")
+        c = tuple(int(h[i:i + 2], 16) / 255 for i in (0, 2, 4))
+    elif max(c[:3]) > 1:
+        c = tuple(v / 255 for v in c[:3])
+    return tuple(v / 12.92 if v <= 0.04045 else ((v + 0.055) / 1.055) ** 2.4 for v in c[:3])
+
+
+def material(name, preset="clay", base=None, **over):
+    """A Principled BSDF material from a preset, with any value overridden (base='#hex' or linear (r,g,b), rough=,
+    metal=, ...).
+    Presets with bump/wave add a fine procedural surface so nothing reads as perfectly smooth CG."""
+    p = dict(PRESETS[preset])
+    p.update(over)
+    if base is not None:
+        p["base"] = srgb(base) if isinstance(base, str) else base
+    m = bpy.data.materials.new(name)
+    _nodes(m)
+    nt = m.node_tree
+    bsdf = node(nt, "BSDF_PRINCIPLED")
+    r, g, b = p["base"][:3]
+    _set(bsdf, "Base Color", (r, g, b, 1))
+    m.diffuse_color = (r, g, b, 1)  # the viewport and Workbench (playblast) colour
+    m.roughness = p.get("rough", 0.5)
+    _set(bsdf, "Roughness", p.get("rough", 0.5))
+    _set(bsdf, "Metallic", p.get("metal", 0.0))
+    if "ior" in p:
+        _set(bsdf, "IOR", p["ior"])
+    if "transmission" in p:
+        _set(bsdf, "Transmission", p["transmission"])
+    if "coat" in p:
+        _set(bsdf, "Coat", p["coat"])
+        _set(bsdf, "Coat Roughness", p.get("coat_rough", 0.03))
+    if "subsurface" in p:
+        _set(bsdf, "Subsurface", p["subsurface"])
+    if "sheen" in p:
+        _set(bsdf, "Sheen", p["sheen"])
+    if "aniso" in p:
+        _set(bsdf, "Anisotropic", p["aniso"])
+    if p.get("bump"):
+        tex = nt.nodes.new("ShaderNodeTexNoise")
+        tex.inputs["Scale"].default_value = p.get("noise_scale", 120)
+        tex.inputs["Detail"].default_value = 8
+        bump = nt.nodes.new("ShaderNodeBump")
+        bump.inputs["Strength"].default_value = p["bump"]
+        bump.inputs["Distance"].default_value = 0.002
+        nt.links.new(tex.outputs["Fac"], bump.inputs["Height"])
+        nt.links.new(bump.outputs["Normal"], bsdf.inputs["Normal"])
+    if p.get("grain"):  # wood: growth rings round X, so a board shows long arched stripes along its length
+        coord = nt.nodes.new("ShaderNodeTexCoord")
+        mp = nt.nodes.new("ShaderNodeMapping")
+        mp.inputs["Scale"].default_value = (0.15, 1.0, 1.0)  # stretched along the board
+        mp.inputs["Location"].default_value = (0.0, 0.45, 0.3)  # the log's heart lies outside the board
+        nt.links.new(coord.outputs["Object"], mp.inputs["Vector"])
+        rings = nt.nodes.new("ShaderNodeTexWave")
+        rings.wave_type = "RINGS"
+        rings.rings_direction = "X"
+        rings.inputs["Scale"].default_value = 40.0  # about 1.5 cm between growth lines
+        rings.inputs["Distortion"].default_value = 4.5
+        rings.inputs["Detail Roughness"].default_value = 0.65
+        rings.inputs["Detail"].default_value = 6.0
+        rings.inputs["Detail Scale"].default_value = 1.5
+        nt.links.new(mp.outputs["Vector"], rings.inputs["Vector"])
+        ramp = nt.nodes.new("ShaderNodeValToRGB")
+        k = p["grain"]  # darkest streak as a share of the base colour
+        ramp.color_ramp.elements[0].color = (r * k, g * k, b * k, 1)
+        ramp.color_ramp.elements[1].color = (r, g, b, 1)
+        ramp.color_ramp.elements[0].position = 0.25
+        nt.links.new(rings.outputs["Fac"], ramp.inputs["Fac"])
+        nt.links.new(ramp.outputs["Color"], bsdf.inputs["Base Color"])
+        rr = nt.nodes.new("ShaderNodeMapRange")  # the dark late wood is a little rougher
+        rr.inputs["To Min"].default_value = p.get("rough", 0.5) + 0.1
+        rr.inputs["To Max"].default_value = p.get("rough", 0.5) - 0.05
+        nt.links.new(rings.outputs["Fac"], rr.inputs["Value"])
+        nt.links.new(rr.outputs["Result"], bsdf.inputs["Roughness"])
+    if p.get("wave"):
+        wave = nt.nodes.new("ShaderNodeTexWave")
+        wave.inputs["Scale"].default_value = 3.0
+        wave.inputs["Distortion"].default_value = 6.0
+        ramp = nt.nodes.new("ShaderNodeValToRGB")
+        ramp.color_ramp.elements[0].color = (r * 0.6, g * 0.6, b * 0.6, 1)
+        ramp.color_ramp.elements[1].color = (r, g, b, 1)
+        nt.links.new(wave.outputs["Fac"], ramp.inputs["Fac"])
+        nt.links.new(ramp.outputs["Color"], bsdf.inputs["Base Color"])
+    return m
+
+
+def assign(ob, mat):
+    if ob.data.materials:
+        for i in range(len(ob.data.materials)):
+            ob.data.materials[i] = mat
+    else:
+        ob.data.materials.append(mat)
+    return ob
+
+
+def image_material(name, color=None, rough=None, normal=None, metal=None, disp=None, scale=1.0, uv=False,
+                   grade=None, metal_value=None):
+    """A PBR material from texture files (a CC0 texture set: colour, roughness, normal (OpenGL), metal, height).
+    Colour is sRGB, the rest Non-Color. `scale` = repeats per metre. Default: box projection in object space, so
+    it works without UVs on simple shapes, in renders only. uv=True reads the UV map instead (run bm.uv_box()
+    first): the only kind a GLB, a game engine or another tool can carry. grade=(hue, saturation, value), e.g.
+    (0.5, 1.1, 0.6) for darker, richer wood, corrects a texture whose colour is not what its name says, without
+    editing the file."""
+    m = bpy.data.materials.new(name)
+    _nodes(m)
+    nt = m.node_tree
+    bsdf = node(nt, "BSDF_PRINCIPLED")
+    coord = nt.nodes.new("ShaderNodeTexCoord")
+    mapping = nt.nodes.new("ShaderNodeMapping")
+    mapping.inputs["Scale"].default_value = (scale, scale, scale)
+    nt.links.new(coord.outputs["UV" if uv else "Object"], mapping.inputs["Vector"])
+
+    def tex(path, non_color):
+        n = nt.nodes.new("ShaderNodeTexImage")
+        n.image = bpy.data.images.load(path, check_existing=True)
+        n.image.colorspace_settings.name = "Non-Color" if non_color else "sRGB"
+        if not uv:
+            n.projection = "BOX"
+            n.projection_blend = 0.2
+        nt.links.new(mapping.outputs["Vector"], n.inputs["Vector"])
+        return n
+
+    if metal_value is not None:
+        _set(bsdf, "Metallic", metal_value)
+    if color:
+        out = tex(color, False).outputs["Color"]
+        if grade:
+            hsv = nt.nodes.new("ShaderNodeHueSaturation")
+            for i, v in zip(("Hue", "Saturation", "Value"), grade):
+                hsv.inputs[i].default_value = v
+            nt.links.new(out, hsv.inputs["Color"])
+            out = hsv.outputs["Color"]
+        nt.links.new(out, bsdf.inputs["Base Color"])
+    if rough:
+        nt.links.new(tex(rough, True).outputs["Color"], bsdf.inputs["Roughness"])
+    if metal:
+        nt.links.new(tex(metal, True).outputs["Color"], bsdf.inputs["Metallic"])
+    if normal:
+        nm = nt.nodes.new("ShaderNodeNormalMap")
+        nt.links.new(tex(normal, True).outputs["Color"], nm.inputs["Color"])
+        nt.links.new(nm.outputs["Normal"], bsdf.inputs["Normal"])
+    if disp:
+        d = nt.nodes.new("ShaderNodeDisplacement")
+        d.inputs["Scale"].default_value = 0.02
+        nt.links.new(tex(disp, True).outputs["Color"], d.inputs["Height"])
+        out = node(nt, "OUTPUT_MATERIAL")
+        nt.links.new(d.outputs["Displacement"], out.inputs["Displacement"])
+    return m
+
+
+# ---------------------------------------------------------------------------------------------------------------
+# 3D files for other tools: UVs, baking, GLB
+
+
+def apply_modifiers(ob):
+    """Freeze an object's modifiers (bevel, booleans, lathe, smooth) into its mesh, so cut faces exist as real
+    faces for UVs, baking and export."""
+    dg = bpy.context.evaluated_depsgraph_get()
+    me = bpy.data.meshes.new_from_object(ob.evaluated_get(dg), preserve_all_data_layers=True, depsgraph=dg)
+    ob.modifiers.clear()
+    ob.data = me
+    return ob
+
+
+def uv_box(ob, size=1.0):
+    """Box UVs at real size: 1 metre of surface = `size` UV units, each face projected along its main axis. For
+    tiled textures (wood, stone, fabric from a library) with image_material(uv=True, scale=repeats per metre):
+    exports to GLB as it is. Opposite faces share UV space, so never bake onto these: bake() makes its own.
+    Applies modifiers first, so faces cut by a boolean get UVs too."""
+    import bmesh
+
+    apply_modifiers(ob)
+    b = bmesh.new()
+    b.from_mesh(ob.data)
+    lay = b.loops.layers.uv.verify()
+    sx, sy, sz = ob.scale
+    for f in b.faces:
+        n = f.normal
+        ax = max(range(3), key=lambda i: abs(n[i]))
+        for lp in f.loops:
+            p = lp.vert.co
+            x, y, z = p.x * sx, p.y * sy, p.z * sz
+            if ax == 0:
+                lp[lay].uv = (y * size, z * size)
+            elif ax == 1:
+                lp[lay].uv = (x * size, z * size)
+            else:
+                lp[lay].uv = (x * size, y * size)
+    b.to_mesh(ob.data)
+    b.free()
+    return ob
+
+
+def _unwrap(ob, name="bake", margin=0.01):
+    """A new non-overlapping UV map (smart project) made active for baking; the old ones stay for reading."""
+    uvs = ob.data.uv_layers
+    old = uvs.active
+    lay = uvs.new(name=name)
+    if old:
+        old.active_render = True  # materials keep reading their own coordinates while baking
+    uvs.active = lay
+    with bpy.context.temp_override(active_object=ob, object=ob, selected_objects=[ob],
+                                   selected_editable_objects=[ob]):
+        bpy.ops.object.mode_set(mode="EDIT")
+        bpy.ops.mesh.select_all(action="SELECT")
+        bpy.ops.uv.smart_project(angle_limit=math.radians(66), island_margin=margin)
+        bpy.ops.object.mode_set(mode="OBJECT")
+    return lay
+
+
+def bake(ob, folder, size=1024, samples=16, margin=8):
+    """Bake whatever the object's materials do (procedural nodes, a graded or box-projected texture, several
+    materials) into three image files on one fresh UV map: base colour (sRGB), roughness and normal (Non-Color,
+    OpenGL like glTF), then give the object one image material that every tool can read. Needed before a GLB
+    whenever a material is more than plain image textures on UVs. Cycles; about a second per map at 1K on a GPU.
+    Metallic, coat and IOR come over as single values when they are not driven by a texture."""
+    sc = bpy.context.scene
+    engine, smp = sc.render.engine, None
+    sc.render.engine = "CYCLES"
+    smp, sc.cycles.samples = sc.cycles.samples, samples
+    apply_modifiers(ob)
+    lay = _unwrap(ob)
+    os.makedirs(folder, exist_ok=True)
+    mats = [s.material for s in ob.material_slots if s.material]
+    scalars = {}
+    for m in mats[:1]:
+        bsdf = node(m.node_tree, "BSDF_PRINCIPLED") if m.node_tree else None
+        for k in ("Metallic", "Coat Weight", "Coat Roughness", "IOR"):
+            if bsdf and k in bsdf.inputs and not bsdf.inputs[k].is_linked:
+                scalars[k] = bsdf.inputs[k].default_value
+    files = {}
+    for kind, btype, non_color in (("color", "DIFFUSE", False), ("rough", "ROUGHNESS", True), ("normal", "NORMAL", True)):
+        img = bpy.data.images.new(f"{ob.name}_{kind}", size, size, alpha=False, float_buffer=False)
+        img.colorspace_settings.name = "Non-Color" if non_color else "sRGB"
+        added = []
+        for m in mats:
+            nt = m.node_tree
+            n = nt.nodes.new("ShaderNodeTexImage")
+            n.image = img
+            uvn = nt.nodes.new("ShaderNodeUVMap")
+            uvn.uv_map = lay.name
+            nt.links.new(uvn.outputs["UV"], n.inputs["Vector"])
+            for x in nt.nodes:
+                x.select = False
+            n.select = True
+            nt.nodes.active = n
+            added.append((nt, n, uvn))
+        kw = dict(type=btype, margin=margin, use_clear=True)
+        if btype == "DIFFUSE":
+            kw["pass_filter"] = {"COLOR"}
+        if btype == "NORMAL":
+            kw["normal_space"] = "TANGENT"
+        with bpy.context.temp_override(active_object=ob, object=ob, selected_objects=[ob],
+                                       selected_editable_objects=[ob]):
+            bpy.ops.object.bake(**kw)
+        path = os.path.join(os.path.abspath(folder), f"{ob.name}_{kind}.png")
+        img.filepath_raw = path
+        img.file_format = "PNG"
+        img.save()
+        files[kind] = path
+        for nt, n, uvn in added:
+            nt.nodes.remove(n)
+            nt.nodes.remove(uvn)
+    for l in [l for l in ob.data.uv_layers if l.name != lay.name]:
+        ob.data.uv_layers.remove(l)
+    ob.data.uv_layers.active = ob.data.uv_layers[lay.name]
+    ob.data.uv_layers[lay.name].active_render = True
+    m = image_material(ob.name + " baked", color=files["color"], rough=files["rough"], normal=files["normal"], uv=True)
+    bsdf = node(m.node_tree, "BSDF_PRINCIPLED")
+    for k, v in scalars.items():
+        _set(bsdf, k, v)
+    ob.data.materials.clear()
+    ob.data.materials.append(m)
+    sc.render.engine, sc.cycles.samples = engine, smp
+    return files
+
+
+def export_glb(objs, path, tex="JPEG", quality=88, max_tex=None, draco=False):
+    """Write a GLB of these objects only, modifiers applied, Y-up. tex="JPEG" (the default here) keeps the file
+    small: the exporter's own AUTO writes PNG for roughness and normal and can triple the size. max_tex=1024
+    shrinks bigger textures first (in place: export last). draco=True compresses geometry only, worth it for meshes
+    over ~50k triangles served to a web viewer, never for a file going to another tool. Returns its size in MB.
+    Check it afterwards with scripts/check_glb.py."""
+    if max_tex:
+        seen = set()
+        for o in objs:
+            for s in getattr(o, "material_slots", []):
+                if s.material and s.material.node_tree:
+                    for n in s.material.node_tree.nodes:
+                        if n.type == "TEX_IMAGE" and n.image and n.image.name not in seen:
+                            seen.add(n.image.name)
+                            w, h = n.image.size
+                            if max(w, h) > max_tex:
+                                k = max_tex / max(w, h)
+                                n.image.scale(max(1, round(w * k)), max(1, round(h * k)))
+    for o in bpy.context.scene.objects:
+        o.select_set(o in objs)
+    os.makedirs(os.path.dirname(os.path.abspath(path)) or ".", exist_ok=True)
+    kw = dict(filepath=os.path.abspath(path), export_format="GLB", use_selection=True, export_apply=True,
+              export_yup=True, export_image_format=tex, export_draco_mesh_compression_enable=draco)
+    if tex == "JPEG":
+        kw["export_jpeg_quality"] = quality
+    try:
+        bpy.ops.export_scene.gltf(**kw)
+    except TypeError:  # an exporter without one of the newer options
+        kw.pop("export_jpeg_quality", None)
+        bpy.ops.export_scene.gltf(**kw)
+    return round(os.path.getsize(path) / 1e6, 2)
+
+
+# ---------------------------------------------------------------------------------------------------------------
+# Shapes and finishing
+
+
+def bevel(ob, width=0.002, segments=3, angle=30):
+    """Real edges catch light. A small bevel plus smooth-by-angle is the cheapest cure for the CG look."""
+    mod = ob.modifiers.new("Bevel", "BEVEL")
+    mod.width = width
+    mod.segments = segments
+    mod.limit_method = "ANGLE"
+    mod.angle_limit = math.radians(angle)
+    mod.harden_normals = True
+    smooth(ob, angle)
+    return ob
+
+
+def smooth(ob, angle=30):
+    with bpy.context.temp_override(active_object=ob, object=ob, selected_objects=[ob], selected_editable_objects=[ob]):
+        for op in ("shade_auto_smooth", "shade_smooth_by_angle"):
+            fn = getattr(bpy.ops.object, op, None)
+            if fn:
+                try:
+                    fn(angle=math.radians(angle))
+                    return ob
+                except Exception:
+                    continue
+        bpy.ops.object.shade_smooth()
+    return ob
+
+
+def lathe(name, profile, steps=128, thickness=0.0, subdiv=1, mat=None):
+    """A turned object (mug, cup, bowl, vase, bottle, lamp base) from its half profile: a list of (radius, height)
+    points in metres from the bottom centre outwards and up, spun round Z. thickness > 0 gives it a wall
+    (Solidify, inwards); give the profile itself an inner wall instead when the rim must be exact. Libraries rarely
+    have everyday turned objects; this makes one at real size in a few lines. A handle is a separate curve."""
+    import bmesh
+
+    me = bpy.data.meshes.new(name)
+    b = bmesh.new()
+    vs = [b.verts.new((r, 0.0, z)) for r, z in profile]
+    for v0, v1 in zip(vs, vs[1:]):
+        b.edges.new((v0, v1))
+    b.to_mesh(me)
+    b.free()
+    ob = bpy.data.objects.new(name, me)
+    bpy.context.scene.collection.objects.link(ob)
+    scr = ob.modifiers.new("Lathe", "SCREW")
+    scr.steps = scr.render_steps = steps
+    scr.use_merge_vertices = True
+    scr.merge_threshold = 1e-5  # the 1 cm default welds a thin object (a 5 mm pen) into nothing
+    scr.use_normal_calculate = True
+    if thickness:
+        sol = ob.modifiers.new("Wall", "SOLIDIFY")
+        sol.thickness = thickness
+        sol.offset = -1
+    if subdiv:
+        sub = ob.modifiers.new("Smooth", "SUBSURF")
+        sub.levels = sub.render_levels = subdiv
+    smooth(ob, 60)
+    if mat:
+        assign(ob, mat)
+    return ob
+
+
+def tube(name, points, radius=0.006, mat=None, resolution=12):
+    """A smooth tube along points (a mug handle, a cable, a pipe): a bezier curve with a round bevel."""
+    cu = bpy.data.curves.new(name, "CURVE")
+    cu.dimensions = "3D"
+    cu.bevel_depth = radius
+    cu.bevel_resolution = resolution // 3
+    cu.use_fill_caps = True
+    sp = cu.splines.new("BEZIER")
+    sp.bezier_points.add(len(points) - 1)
+    for bp, co in zip(sp.bezier_points, points):
+        bp.co = co
+        bp.handle_left_type = bp.handle_right_type = "AUTO"
+    ob = bpy.data.objects.new(name, cu)
+    bpy.context.scene.collection.objects.link(ob)
+    if mat:
+        ob.data.materials.append(mat)
+    return ob
+
+
+def reflection_card(name, location, target=(0, 0, 0), size=(0.3, 1.0), strength=8.0, k=6000):
+    """An emissive card that glossy surfaces reflect as a clean long highlight, invisible to the camera and casting
+    no shadow: the studio trick that describes the shape of glass, metal and glaze (Cycles)."""
+    bpy.ops.mesh.primitive_plane_add(size=1)
+    ob = bpy.context.active_object
+    ob.name = name
+    ob.scale = (size[0], size[1], 1)
+    ob.location = location
+    look_at(ob, target)
+    ob.rotation_euler.rotate_axis("X", math.radians(180))  # face the target with the emitting side
+    m = _emit_material(name, lambda nt, em: (em.inputs["Color"].__setattr__("default_value", (*kelvin(k), 1)),
+                                             em.inputs["Strength"].__setattr__("default_value", strength)))
+    assign(ob, m)
+    for attr in ("visible_camera", "visible_shadow"):
+        if hasattr(ob, attr):
+            setattr(ob, attr, False)
+    return ob
+
+
+def shadow_catcher(size=4.0):
+    """A floor that shows only shadows (and reflections) on a transparent render, for compositing over a photo or
+    a colour later (Cycles; render with rgba=True)."""
+    bpy.ops.mesh.primitive_plane_add(size=size)
+    ob = bpy.context.active_object
+    ob.name = "Shadow catcher"
+    ob.is_shadow_catcher = True
+    return ob
+
+
+def import_model(path, height=None, name=None, col=None):
+    """Import GLB/GLTF/FBX/OBJ/STL/PLY/USD, join nothing, and return the new top objects. The group is put on the
+    floor (z=0), centred on x/y, and scaled so its height is `height` metres when given (generated and library
+    models arrive at any scale: always set the real size)."""
+    before = set(bpy.data.objects)
+    ext = os.path.splitext(path)[1].lower()
+    ops = {
+        ".glb": lambda: bpy.ops.import_scene.gltf(filepath=path),
+        ".gltf": lambda: bpy.ops.import_scene.gltf(filepath=path),
+        ".fbx": lambda: bpy.ops.import_scene.fbx(filepath=path),
+        ".obj": lambda: bpy.ops.wm.obj_import(filepath=path),
+        ".stl": lambda: bpy.ops.wm.stl_import(filepath=path),
+        ".ply": lambda: bpy.ops.wm.ply_import(filepath=path),
+        ".usd": lambda: bpy.ops.wm.usd_import(filepath=path),
+        ".usdz": lambda: bpy.ops.wm.usd_import(filepath=path),
+        ".usdc": lambda: bpy.ops.wm.usd_import(filepath=path),
+    }
+    ops[ext]()
+    new = [o for o in bpy.data.objects if o not in before]
+    tops = [o for o in new if o.parent not in new]
+    root = bpy.data.objects.new(name or os.path.splitext(os.path.basename(path))[0], None)
+    (col or bpy.context.scene.collection).objects.link(root)
+    for o in tops:
+        o.parent = root
+    meshes = [o for o in new if o.type == "MESH"]
+    lo, hi, c, size = bounds(meshes)
+    k = (height / size.z) if (height and size.z > 0) else 1.0
+    root.scale = (k, k, k)
+    bpy.context.view_layer.update()
+    lo, hi, c, size = bounds(meshes)
+    root.location -= Vector((c.x, c.y, lo.z))
+    if col:
+        for o in new:
+            link(o, col)
+    return root, meshes
+
+
+# ---------------------------------------------------------------------------------------------------------------
+# Studio, lights, world
+
+
+def backdrop(width=6.0, depth=6.0, height=4.0, radius=1.0, mat=None):
+    """An infinite studio sweep (cyclorama): floor curving up into a wall, no horizon line."""
+    import bmesh
+
+    me = bpy.data.meshes.new("Backdrop")
+    bm = bmesh.new()
+    prof = []
+    steps = 16
+    # The camera looks along +Y: the floor starts in front (-Y) and the wall stands behind the subject (+Y).
+    for i in range(steps + 1):  # floor from the front to the curve
+        prof.append((-depth / 2 + (depth - radius) * i / steps, 0.0))
+    for i in range(1, steps + 1):  # the curve
+        a = math.pi / 2 * i / steps
+        prof.append((depth / 2 - radius + radius * math.sin(a), radius - radius * math.cos(a)))
+    for i in range(1, steps + 1):  # the wall
+        prof.append((depth / 2, radius + (height - radius) * i / steps))
+    rows = []
+    for x in (-width / 2, width / 2):
+        rows.append([bm.verts.new((x, y, z)) for y, z in prof])
+    for i in range(len(prof) - 1):
+        bm.faces.new((rows[0][i], rows[1][i], rows[1][i + 1], rows[0][i + 1]))  # normals face up and toward the camera
+    bm.to_mesh(me)
+    bm.free()
+    ob = bpy.data.objects.new("Backdrop", me)
+    bpy.context.scene.collection.objects.link(ob)
+    for p in me.polygons:
+        p.use_smooth = True
+    assign(ob, mat or material("Backdrop", "plastic_matte", base=(0.8, 0.8, 0.8), rough=0.7))
+    return ob
+
+
+def kelvin(k):
+    """RGB of a colour temperature (1000-12000 K), for lights: 2700 a lamp, 4000 neutral, 5600 daylight, 7500 shade."""
+    t = k / 100.0
+    r = 255 if t <= 66 else 329.698727446 * ((t - 60) ** -0.1332047592)
+    g = 99.4708025861 * math.log(t) - 161.1195681661 if t <= 66 else 288.1221695283 * ((t - 60) ** -0.0755148492)
+    b = 255 if t >= 66 else (0 if t <= 19 else 138.5177312231 * math.log(t - 10) - 305.0447927307)
+    return tuple(max(0, min(255, v)) / 255 for v in (r, g, b))
+
+
+def look_at(ob, target):
+    d = Vector(target) - ob.location
+    ob.rotation_euler = d.to_track_quat("-Z", "Y").to_euler()
+    return ob
+
+
+def area_light(name, location, target=(0, 0, 0), size=1.0, power=200, k=5600, shape="RECTANGLE", size_y=None, spread=180):
+    """A soft box. Bigger = softer shadows; power in watts falls off with distance squared, so move lights with
+    the scale of the scene. `spread` under 180 makes a grid (directional) softbox."""
+    data = bpy.data.lights.new(name, "AREA")
+    data.shape = shape
+    data.size = size
+    if size_y:
+        data.size_y = size_y
+    data.energy = power
+    data.color = kelvin(k)
+    try:
+        data.spread = math.radians(spread)
+    except AttributeError:
+        pass
+    ob = bpy.data.objects.new(name, data)
+    bpy.context.scene.collection.objects.link(ob)
+    ob.location = location
+    look_at(ob, target)
+    return ob
+
+
+def point_light(name, location, power=50, k=2700, radius=0.05):
+    data = bpy.data.lights.new(name, "POINT")
+    data.energy = power
+    data.color = kelvin(k)
+    data.shadow_soft_size = radius
+    ob = bpy.data.objects.new(name, data)
+    bpy.context.scene.collection.objects.link(ob)
+    ob.location = location
+    return ob
+
+
+def studio_lights(subject_size=0.3, centre=(0, 0, 0.15), key=1.0, warm=False):
+    """Product three-point: a big soft key 45 degrees front-left and above, a fill on the other side at about a
+    quarter of the key, a rim behind to separate the shape from the backdrop. Sizes follow the subject and power
+    follows distance squared, so the exposure stays the same at any scale (a 25 cm product: key about 30 W at 1 m, fill a sixth, rim near the key).
+    `key` scales all three; change the ratio, not only the total, to change the mood."""
+    s = max(subject_size, 0.05)
+    c = Vector(centre)
+    d = s * 4.0
+    k = 4300 if warm else 5600
+    w = key * d * d
+    return [
+        area_light("Key", c + Vector((-d * 0.7, -d * 0.7, d * 0.8)), c, size=s * 3, power=30 * w, k=k),
+        area_light("Fill", c + Vector((d * 0.9, -d * 0.5, d * 0.3)), c, size=s * 4, power=5 * w, k=k),
+        area_light("Rim", c + Vector((d * 0.2, d * 1.0, d * 0.9)), c, size=s * 1.5, power=25 * w, k=6500),
+    ]
+
+
+def world_colour(rgb=(0.05, 0.05, 0.05), strength=1.0):
+    w = bpy.data.worlds.new("World")
+    _nodes(w)
+    bg = node(w.node_tree, "BACKGROUND")
+    bg.inputs["Color"].default_value = (*rgb, 1)
+    bg.inputs["Strength"].default_value = strength
+    bpy.context.scene.world = w
+    return w
+
+
+def world_hdri(path, strength=1.0, rotation_deg=0.0, visible=True, backdrop="#1a1a1a"):
+    """Light the scene with an HDRI (.hdr/.exr). `visible=False` keeps its light and reflections but shows the
+    camera a plain `backdrop` colour instead (the usual product setup): a Light Path 'Is Camera Ray' switch, which
+    works in Cycles and EEVEE in every version (world ray visibility does not hide it from the camera in 5.x)."""
+    w = bpy.data.worlds.new("World HDRI")
+    nt = _nodes(w)
+    bg = node(nt, "BACKGROUND")
+    env = nt.nodes.new("ShaderNodeTexEnvironment")
+    env.image = bpy.data.images.load(path, check_existing=True)
+    coord = nt.nodes.new("ShaderNodeTexCoord")
+    mapping = nt.nodes.new("ShaderNodeMapping")
+    mapping.inputs["Rotation"].default_value[2] = math.radians(rotation_deg)
+    nt.links.new(coord.outputs["Generated"], mapping.inputs["Vector"])
+    nt.links.new(mapping.outputs["Vector"], env.inputs["Vector"])
+    bg.inputs["Strength"].default_value = strength
+    if visible:
+        nt.links.new(env.outputs["Color"], bg.inputs["Color"])
+    else:
+        lp = nt.nodes.new("ShaderNodeLightPath")
+        mix = nt.nodes.new("ShaderNodeMix")
+        mix.data_type = "RGBA"
+        col = srgb(backdrop) if isinstance(backdrop, str) else backdrop
+        # the camera sees the backdrop colour at this strength: divide so it shows as the colour given
+        mix.inputs["B"].default_value = (*[c / max(strength, 1e-3) for c in col], 1)
+        nt.links.new(lp.outputs["Is Camera Ray"], mix.inputs["Factor"])
+        nt.links.new(env.outputs["Color"], mix.inputs["A"])
+        nt.links.new(mix.outputs["Result"], bg.inputs["Color"])
+    bpy.context.scene.world = w
+    return w
+
+
+def world_sky(sun_elevation_deg=35, sun_rotation_deg=0, strength=1.0):
+    """A physical daylight sky (outdoors without an HDRI)."""
+    w = bpy.data.worlds.new("World Sky")
+    _nodes(w)
+    nt = w.node_tree
+    sky = nt.nodes.new("ShaderNodeTexSky")
+    for t in ("MULTIPLE_SCATTERING", "NISHITA", "HOSEK_WILKIE"):
+        try:
+            sky.sky_type = t
+            break
+        except TypeError:
+            continue
+    if hasattr(sky, "sun_elevation"):
+        sky.sun_elevation = math.radians(sun_elevation_deg)
+        sky.sun_rotation = math.radians(sun_rotation_deg)
+    bg = node(nt, "BACKGROUND")
+    bg.inputs["Strength"].default_value = strength
+    nt.links.new(sky.outputs["Color"], bg.inputs["Color"])
+    bpy.context.scene.world = w
+    return w
+
+
+# ---------------------------------------------------------------------------------------------------------------
+# Camera
+
+
+def camera(location=(0, -1, 0.3), target=(0, 0, 0.1), lens=85, sensor=36, fstop=None, focus=None, name="Camera"):
+    """A camera aimed at a point. Product: 70-105 mm (little distortion); room: 24-35 mm; never under 20 mm unless
+    the distortion is the idea. fstop with focus (an object or a distance) gives depth of field; f/2.8-5.6 at
+    product scale softens the backdrop; f/8 keeps a whole product sharp. An object as `focus` focuses its surface
+    nearest the camera (focus_front), not its origin."""
+    data = bpy.data.cameras.new(name)
+    data.lens = lens
+    data.sensor_width = sensor
+    data.clip_start = 0.01
+    data.clip_end = 500
+    ob = bpy.data.objects.new(name, data)
+    bpy.context.scene.collection.objects.link(ob)
+    ob.location = location
+    look_at(ob, target)
+    if fstop:
+        data.dof.use_dof = True
+        data.dof.aperture_fstop = fstop
+        if isinstance(focus, bpy.types.Object):
+            ob["bm_focus"] = focus.name  # frame() and focus_front() keep focus on its front surface
+            focus_front(ob, focus)
+        elif focus is not None:
+            data.dof.focus_distance = focus
+        else:
+            data.dof.focus_distance = (Vector(target) - Vector(location)).length
+    bpy.context.scene.camera = ob
+    return ob
+
+
+def focus_front(cam, ob, depth=0.0):
+    """Focus on the object's surface nearest the camera (plus `depth` metres into it), not its origin: an origin
+    at the base centre puts the front of a product out of focus at f/4. Call after the camera is placed (again after
+    it moves, or key focus_distance for a moving camera)."""
+    import numpy as np
+
+    bpy.context.view_layer.update()
+    dg = bpy.context.evaluated_depsgraph_get()
+    ev = ob.evaluated_get(dg)
+    me = ev.to_mesh()
+    co = np.empty(len(me.vertices) * 3, dtype=np.float32)
+    me.vertices.foreach_get("co", co)
+    ev.to_mesh_clear()
+    co = co.reshape(-1, 3)
+    m = np.array(cam.matrix_world.inverted() @ ob.matrix_world)
+    pts = co @ m[:3, :3].T + m[:3, 3]
+    z = -pts[:, 2]
+    z = z[z > 0]
+    d = float(z.min()) + depth if len(z) else (cam.location - ob.location).length
+    cam.data.dof.use_dof = True
+    cam.data.dof.focus_object = None
+    cam.data.dof.focus_distance = d
+    return d
+
+
+def frame(cam, objs, margin=1.3, direction=None, target=None, turning=False):
+    """Move the camera along its view (or along `direction`) until the objects' outline fits the frame: the
+    subject spans 1/margin of the frame's tighter side (margin 1.3: about 77%; 1.5 leaves room for text or a
+    move). Fits width and height separately, so a tall 9:16 frame is filled too, and nothing is cut by an edge.
+    turning=True fits the cylinder the objects sweep when they spin round Z (a turntable): a long box is framed
+    at its widest angle, so no corner leaves the frame mid-turn. Spin round the objects' own centre."""
+    sc = bpy.context.scene
+    bpy.context.view_layer.update()
+    lo, hi, c, size = bounds(objs)
+    aim = Vector(target) if target is not None else c
+    d = (Vector(direction).normalized() if direction else (cam.location - aim).normalized())
+    look_at(cam, aim)  # orient first (any distance), then read its axes
+    cam.location = aim + d
+    look_at(cam, aim)
+    bpy.context.view_layer.update()
+    rot = cam.matrix_world.to_3x3()
+    right, up = rot.col[0].normalized(), rot.col[1].normalized()
+    data = cam.data
+    rx, ry = sc.render.resolution_x * sc.render.pixel_aspect_x, sc.render.resolution_y * sc.render.pixel_aspect_y
+    big = 2 * math.atan(data.sensor_width / (2 * data.lens))  # AUTO sensor fit: the sensor spans the longer side
+    tb = math.tan(big / 2)
+    tx, ty = (tb, tb * ry / rx) if rx >= ry else (tb * rx / ry, tb)
+    tx, ty = tx / margin, ty / margin
+    pts = [o.matrix_world @ Vector(k) for o in objs if o.type in {"MESH", "CURVE", "FONT", "META", "SURFACE"} for k in o.bound_box]
+    if turning:
+        rad = max(math.hypot(p.x - c.x, p.y - c.y) for p in pts)
+        pts = [Vector((c.x + rad * math.cos(a), c.y + rad * math.sin(a), z))
+               for a in (i * math.pi / 16 for i in range(32)) for z in (lo.z, hi.z)]
+    dist = 0.0
+    for p in pts:
+        v = p - aim
+        along = v.dot(d)  # towards the camera
+        dist = max(dist, along + abs(v.dot(right)) / tx, along + abs(v.dot(up)) / ty)
+    cam.location = aim + d * dist
+    look_at(cam, aim)
+    if data.dof.use_dof and (cam.get("bm_focus") or "") in bpy.data.objects:
+        focus_front(cam, bpy.data.objects[cam["bm_focus"]])
+    elif data.dof.use_dof and not data.dof.focus_object:
+        data.dof.focus_distance = dist
+    return cam
+
+
+# ---------------------------------------------------------------------------------------------------------------
+# Animation
+
+
+def fcurves(ob):
+    """Every F-curve of an object's action, in the old flat layout and the layered actions of 4.4+."""
+    ad = ob.animation_data
+    if not ad or not ad.action:
+        return []
+    act = ad.action
+    out = []
+    try:
+        out += list(act.fcurves)
+    except Exception:
+        pass
+    try:
+        for layer in act.layers:
+            for strip in layer.strips:
+                for bag in strip.channelbags:
+                    out += list(bag.fcurves)
+    except AttributeError:
+        pass
+    return out
+
+
+def ease(ob, interpolation="BEZIER", easing="AUTO", handle="AUTO_CLAMPED"):
+    """Set every key: LINEAR for loops and turntables (constant speed, no stop), BEZIER with ease in/out for moves
+    that start and stop like a real camera operator."""
+    for fc in fcurves(ob):
+        for kp in fc.keyframe_points:
+            kp.interpolation = interpolation
+            kp.easing = easing
+            kp.handle_left_type = kp.handle_right_type = handle
+
+
+def key(ob, frame, **values):
+    """key(ob, 1, location=(0,0,0), rotation_euler=(0,0,0), scale=(1,1,1))"""
+    for prop, val in values.items():
+        setattr(ob, prop, val)
+        ob.keyframe_insert(prop, frame=frame)
+
+
+def turntable(ob, frames=120, turns=1.0, start=1, axis=2):
+    """Spin an object (or an empty parent) `turns` times at constant speed; the last frame matches the first for
+    a seamless loop (frame_end = start + frames - 1)."""
+    sc = bpy.context.scene
+    sc.frame_start, sc.frame_end = start, start + frames - 1
+    r = list(ob.rotation_euler)
+    key(ob, start, rotation_euler=tuple(r))
+    r[axis] += 2 * math.pi * turns
+    key(ob, start + frames, rotation_euler=tuple(r))
+    ease(ob, "LINEAR")
+    return ob
+
+
+def wave(ob, prop, index, amount, frames, start=1, cycles=1, phase=0.0):
+    """A loop-safe sway: adds amount * sin() to one channel (prop "location" / "rotation_euler", index 0-2) over
+    `frames`, keyed every frame, `cycles` whole waves per loop, so the last frame flows into the first. For a
+    seamless product loop: the camera rising and falling a few centimetres (wave(cam, "location", 2, 0.03, n)),
+    or a key light on an empty pivot sweeping across the product (wave(pivot, "rotation_euler", 2, 0.5, n)).
+    Use it on a channel nothing else keys; parent to an empty to combine it with another move."""
+    base = getattr(ob, prop)[index]
+    for k in range(frames + 1):
+        v = list(getattr(ob, prop))
+        v[index] = base + amount * math.sin(2 * math.pi * cycles * k / frames + phase)
+        setattr(ob, prop, v)
+        ob.keyframe_insert(prop, index=index, frame=start + k)
+    for fc in fcurves(ob):
+        if fc.data_path == prop and fc.array_index == index:
+            for kp in fc.keyframe_points:
+                kp.interpolation = "LINEAR"
+    return ob
+
+
+def orbit_camera(cam, target=(0, 0, 0), radius=1.0, height=0.3, frames=120, degrees=360, start=1):
+    """A camera orbit around a point, as an empty parent turning: the camera keeps its lens and aim."""
+    piv = bpy.data.objects.new("Orbit", None)
+    bpy.context.scene.collection.objects.link(piv)
+    piv.location = target
+    cam.parent = piv
+    cam.location = (0, -radius, height)
+    look_at(cam, Vector(target) - piv.location + Vector((0, 0, 0)))
+    con = cam.constraints.new("TRACK_TO")
+    con.target = piv
+    con.track_axis, con.up_axis = "TRACK_NEGATIVE_Z", "UP_Y"
+    sc = bpy.context.scene
+    sc.frame_start, sc.frame_end = start, start + frames - 1
+    key(piv, start, rotation_euler=(0, 0, 0))
+    key(piv, start + frames, rotation_euler=(0, 0, math.radians(degrees)))
+    ease(piv, "LINEAR")
+    return piv
+
+
+# ---------------------------------------------------------------------------------------------------------------
+# Passes for AI models (no compositor: material swaps)
+
+
+def _emit_material(name, build):
+    m = bpy.data.materials.new(name)
+    _nodes(m)
+    nt = m.node_tree
+    for n in list(nt.nodes):
+        nt.nodes.remove(n)
+    out = nt.nodes.new("ShaderNodeOutputMaterial")
+    em = nt.nodes.new("ShaderNodeEmission")
+    nt.links.new(em.outputs["Emission"], out.inputs["Surface"])
+    build(nt, em)
+    return m
+
+
+def _swap(objs, mat):
+    saved = {}
+    for o in objs:
+        if o.type != "MESH":
+            continue
+        saved[o.name] = [s.material for s in o.material_slots]
+        if not o.material_slots:
+            o.data.materials.append(mat)
+            saved[o.name] = None
+        for s in o.material_slots:
+            s.link = "OBJECT" if False else s.link
+            s.material = mat
+    return saved
+
+
+def _restore(saved):
+    for name, mats in saved.items():
+        o = bpy.data.objects[name]
+        if mats is None:
+            o.data.materials.clear()
+            continue
+        for s, m in zip(o.material_slots, mats):
+            s.material = m
+
+
+class _Pass:
+    """Context manager: swap every mesh's materials (and the world, lights and colour view) for a data pass,
+    restore afterwards."""
+
+    def __init__(self, mat, world_rgb=(0, 0, 0), view="Standard", lights_off=True, keep_lights=False):
+        self.mat, self.world_rgb, self.view, self.lights_off = mat, world_rgb, view, lights_off and not keep_lights
+
+    def __enter__(self):
+        sc = bpy.context.scene
+        self.saved = _swap(list(sc.objects), self.mat)
+        self.world = sc.world
+        self.vs = (sc.view_settings.view_transform, sc.view_settings.look, sc.view_settings.exposure)
+        world_colour(self.world_rgb, 1.0)
+        sc.view_settings.view_transform = self.view
+        sc.view_settings.exposure = 0
+        self.hidden = []
+        if self.lights_off:
+            for o in sc.objects:
+                if o.type == "LIGHT" and not o.hide_render:
+                    o.hide_render = True
+                    self.hidden.append(o)
+        self.dof = None
+        if sc.camera and sc.camera.data.dof.use_dof:
+            self.dof = True
+            sc.camera.data.dof.use_dof = False
+        return self
+
+    def __exit__(self, *a):
+        sc = bpy.context.scene
+        _restore(self.saved)
+        tmp = sc.world
+        sc.world = self.world
+        bpy.data.worlds.remove(tmp)
+        sc.view_settings.view_transform, sc.view_settings.look, sc.view_settings.exposure = self.vs
+        for o in self.hidden:
+            o.hide_render = False
+        if self.dof:
+            sc.camera.data.dof.use_dof = True
+
+
+def clay_pass():
+    """Plain grey clay under the scene's own lights: shapes and light only, the cleanest control for a video or
+    picture model that must keep form and camera but invent the materials."""
+    m = material("Clay pass", "clay")
+    return _Pass(m, world_rgb=(0.05, 0.05, 0.05), view="AgX", lights_off=False)
+
+
+def depth_pass(near, far, inverse=True):
+    """Depth as grey, near = white, far = black, over ONE fixed range (metres from the camera) for the whole clip so
+    values never pump between frames. inverse=True (default) spreads the grey like depth-estimation models do
+    (1/distance: detail near the camera, the far end compressed); inverse=False is linear distance. A big shape
+    that exists only as depth gets invented by the model: pull `far` in to send what does not matter to black."""
+
+    def build(nt, em):
+        cam = nt.nodes.new("ShaderNodeCameraData")
+        sock = cam.outputs.get("View Distance") or cam.outputs["View Z Depth"]
+        mr = nt.nodes.new("ShaderNodeMapRange")
+        mr.clamp = True
+        if inverse:
+            div = nt.nodes.new("ShaderNodeMath")
+            div.operation = "DIVIDE"
+            div.inputs[0].default_value = 1.0
+            nt.links.new(sock, div.inputs[1])
+            mr.inputs["From Min"].default_value = 1.0 / far
+            mr.inputs["From Max"].default_value = 1.0 / near
+            mr.inputs["To Min"].default_value = 0.0
+            mr.inputs["To Max"].default_value = 1.0
+            nt.links.new(div.outputs["Value"], mr.inputs["Value"])
+        else:
+            mr.inputs["From Min"].default_value = near
+            mr.inputs["From Max"].default_value = far
+            mr.inputs["To Min"].default_value = 1.0
+            mr.inputs["To Max"].default_value = 0.0
+            nt.links.new(sock, mr.inputs["Value"])
+        nt.links.new(mr.outputs["Result"], em.inputs["Color"])
+
+    return _Pass(_emit_material("Depth pass", build))
+
+
+def normal_pass():
+    """Camera-space normals as colour (the usual normal-map control: x red, y green, z blue, mapped 0-1)."""
+
+    def build(nt, em):
+        geo = nt.nodes.new("ShaderNodeNewGeometry")
+        vt = nt.nodes.new("ShaderNodeVectorTransform")
+        vt.vector_type = "NORMAL"
+        vt.convert_from, vt.convert_to = "WORLD", "CAMERA"
+        mul = nt.nodes.new("ShaderNodeVectorMath")
+        mul.operation = "MULTIPLY_ADD"
+        mul.inputs[1].default_value = (0.5, 0.5, -0.5)
+        mul.inputs[2].default_value = (0.5, 0.5, 0.5)
+        nt.links.new(geo.outputs["Normal"], vt.inputs["Vector"])
+        nt.links.new(vt.outputs["Vector"], mul.inputs[0])
+        nt.links.new(mul.outputs["Vector"], em.inputs["Color"])
+
+    return _Pass(_emit_material("Normal pass", build), world_rgb=(0.5, 0.5, 1.0))
+
+
+class mask_pass:
+    """White for the given objects, black for everything else (a matte for inpainting or compositing)."""
+
+    def __init__(self, objs):
+        self.objs = objs
+
+    def __enter__(self):
+        white = _emit_material("Mask white", lambda nt, em: em.inputs["Color"].__setattr__("default_value", (1, 1, 1, 1)))
+        black = _emit_material("Mask black", lambda nt, em: em.inputs["Color"].__setattr__("default_value", (0, 0, 0, 1)))
+        sc = bpy.context.scene
+        self.inner = _Pass(black)
+        self.inner.__enter__()
+        self.saved2 = _swap(self.objs, white)
+        return self
+
+    def __exit__(self, *a):
+        _restore(self.saved2)
+        self.inner.__exit__(*a)
+
+
+def depth_range(cam, objs, pad=0.05):
+    """near/far (metres) that cover the objects from this camera, for depth_pass. For a moving camera, call it on
+    the frames that matter and take the min near / max far."""
+    bpy.context.view_layer.update()
+    inv = cam.matrix_world.inverted()
+    zs = []
+    for o in objs:
+        if o.type != "MESH":
+            continue
+        for c in o.bound_box:
+            p = inv @ (o.matrix_world @ Vector(c))
+            zs.append(-p.z)
+    zs = [z for z in zs if z > 0] or [0.1, 10]
+    near, far = min(zs), max(zs)
+    span = far - near
+    return max(0.01, near - span * pad), far + span * pad
+
+
+# ---------------------------------------------------------------------------------------------------------------
+# Post: Blender's own Essentials compositor groups (5.2+)
+
+
+def essentials_group(name, kind="compositing"):
+    """Append a node group that ships with Blender (5.2+ Essentials): compositing 'Film Grain', 'Vignette',
+    'Sensor Noise', 'Split Toning', 'Tune Image'; geometry 'Scatter on Surface', 'Randomize Transforms'. Returns the
+    group or None when this Blender has no such file."""
+    if name in bpy.data.node_groups:
+        return bpy.data.node_groups[name]
+    ver = "%d.%d" % bpy.app.version[:2]
+    path = os.path.join(os.path.dirname(bpy.app.binary_path), ver, "datafiles", "assets", "nodes",
+                        f"{kind}_nodes_essentials.blend")
+    if not os.path.exists(path):
+        return None
+    with bpy.data.libraries.load(path, link=False) as (src, dst):
+        if name not in src.node_groups:
+            return None
+        dst.node_groups = [name]
+    return bpy.data.node_groups.get(name)
+
+
+def post(grain=0.0, vignette=0.0):
+    """The last few percent, in the compositor: film grain 0.04-0.08 (visible only at full size; 0.15+ reads as
+    noise and washes the picture out) and a vignette 0.4-0.6 (draws the eye to the centre). Measured by eye on a
+    product still in 5.2. Grain is animated, as it must be on a clip. Uses the
+    Essentials groups on 5.2+; on older versions it leaves the image untouched and returns False. Never add chromatic
+    aberration or lens distortion to a product."""
+    sc = bpy.context.scene
+    if not hasattr(sc, "compositing_node_group"):
+        return False
+    groups = [(n, v) for n, v in (("Film Grain", grain), ("Vignette", vignette)) if v > 0]
+    if not groups:
+        return False
+    tree = bpy.data.node_groups.new("Post", "CompositorNodeTree")
+    tree.interface.new_socket("Image", in_out="OUTPUT", socket_type="NodeSocketColor")
+    rl = tree.nodes.new("CompositorNodeRLayers")
+    out = tree.nodes.new("NodeGroupOutput")
+    last = rl.outputs["Image"]
+    used = []
+    for name, amount in groups:
+        g = essentials_group(name)
+        if g is None:
+            continue
+        n = tree.nodes.new("CompositorNodeGroup")
+        n.node_tree = g
+        tree.links.new(last, n.inputs[0])
+        for sock in n.inputs[1:]:
+            if sock.type in {"VALUE", "INT"} and sock.name.lower() in {"strength", "amount", "factor", "intensity", "fac"}:
+                sock.default_value = amount
+                break
+        if "Animated" in n.inputs:
+            n.inputs["Animated"].default_value = True  # grain must move on a clip, or it reads as dirt on the lens
+        last = n.outputs[0]
+        used.append(name)
+    tree.links.new(last, out.inputs[0])
+    sc.compositing_node_group = tree
+    sc.render.use_compositing = True
+    return used
+
+
+# ---------------------------------------------------------------------------------------------------------------
+# Previs (grey-box blocking for AI video), camera paths, handheld, light linking
+
+BLOCK_COLOURS = {"red": "#d64541", "blue": "#3b7dd8", "green": "#3fae5a", "yellow": "#e8c547", "purple": "#8e5bd0",
+                 "orange": "#e8833a", "teal": "#2fb3b3", "pink": "#e06fa7", "white": "#e8e8e8", "black": "#141414"}
+
+
+def blockout(assignments):
+    """Flat, distinct colours for a grey-box previs: {object: "red", ...}. Name the colours in the video prompt
+    ("the red box is the woman, the blue cylinder is the can") so the model keeps who is where across cuts. Leave
+    liquids, smoke and faces out (or black): the model fills them. Returns the colour map for the prompt."""
+    out = {}
+    for ob, colour in assignments.items():
+        m = bpy.data.materials.get("Block " + colour) or material("Block " + colour, "plastic_matte", base=BLOCK_COLOURS.get(colour, colour), rough=0.9)
+        assign(ob, m)
+        out.setdefault(colour, []).append(ob.name)
+    return out  # {colour: [object names]}: one line per colour in the prompt
+
+
+def playblast(folder, start=None, end=None, percent=50, engine="WORKBENCH"):
+    """A fast reference clip of the blocking (seconds per shot, not minutes): Workbench flat colours with a little
+    cavity and shadow, or EEVEE. Encode it with encode.py and give it to the video model as the structure clip."""
+    sc = bpy.context.scene
+    saved = (sc.render.engine, sc.render.resolution_percentage, sc.view_settings.view_transform)
+    if engine == "WORKBENCH":
+        sc.render.engine = "BLENDER_WORKBENCH"
+        sh = sc.display.shading
+        sh.light = "STUDIO"
+        sh.color_type = "MATERIAL"
+        sh.show_shadows = True
+        sh.show_cavity = True
+        sc.view_settings.view_transform = "Standard"
+    else:
+        eevee(16)
+    sc.render.resolution_percentage = percent
+    try:
+        render_frames(folder, start, end)
+    finally:
+        sc.render.engine, sc.render.resolution_percentage, sc.view_settings.view_transform = saved
+    return folder
+
+
+def camera_path(cam, points, target, frames, start=1, ease_ends=True, offset=(0, 0, 0), set_range=False):
+    """Put the camera on an editable path (a bezier through `points`) that it travels over `frames`, always aimed
+    at `target` (an object or a point). A path can be tweaked by moving one point, with no re-keying. `offset` moves
+    the aim slightly beside the target (a camera that aims exactly at the subject's centre reads robotic).
+    ease_ends: slow start and stop; for a speed ramp, key the path's offset by hand (see motion.md)."""
+    cu = bpy.data.curves.new(cam.name + " path", "CURVE")
+    cu.dimensions = "3D"
+    sp = cu.splines.new("BEZIER")
+    sp.bezier_points.add(len(points) - 1)
+    for bp, co in zip(sp.bezier_points, points):
+        bp.co = co
+        bp.handle_left_type = bp.handle_right_type = "AUTO"
+    path = bpy.data.objects.new(cam.name + " path", cu)
+    bpy.context.scene.collection.objects.link(path)
+    cam.location = (0, 0, 0)
+    cam.constraints.clear()
+    fp = cam.constraints.new("FOLLOW_PATH")
+    fp.target = path
+    fp.use_fixed_location = True
+    fp.offset_factor = 0.0
+    fp.keyframe_insert("offset_factor", frame=start)
+    fp.offset_factor = 1.0
+    fp.keyframe_insert("offset_factor", frame=start + frames - 1)
+    aim = target if isinstance(target, bpy.types.Object) else None
+    if aim is None or any(offset):
+        e = bpy.data.objects.new(cam.name + " aim", None)
+        bpy.context.scene.collection.objects.link(e)
+        e.location = (Vector(target) if aim is None else Vector((0, 0, 0))) + Vector(offset)
+        if aim is not None:
+            e.parent = aim
+        aim = e
+    tt = cam.constraints.new("TRACK_TO")
+    tt.target = aim
+    tt.track_axis, tt.up_axis = "TRACK_NEGATIVE_Z", "UP_Y"
+    for fc in fcurves(cam):
+        for kp in fc.keyframe_points:
+            kp.interpolation = "BEZIER" if ease_ends else "LINEAR"
+    if set_range:  # for a single shot; with several, cuts() sets the range
+        sc = bpy.context.scene
+        sc.frame_start, sc.frame_end = start, start + frames - 1
+    return path
+
+
+def cuts(shots, end=None):
+    """Hard cuts between cameras: shots = [(camera, first_frame), ...] in order. Binds each camera to a timeline
+    marker (the way Blender switches the active camera during a render) and sets the scene range from the first
+    shot to `end`. Build each camera's move with camera_path(start=its first frame)."""
+    sc = bpy.context.scene
+    for m in [m for m in sc.timeline_markers if m.name.startswith("cut ")]:
+        sc.timeline_markers.remove(m)
+    for cam, f in shots:
+        mk = sc.timeline_markers.new(f"cut {cam.name}", frame=f)
+        mk.camera = cam
+    sc.camera = shots[0][0]
+    sc.frame_start = shots[0][1]
+    if end:
+        sc.frame_end = end
+    return [(cam.name, f) for cam, f in shots]
+
+
+def in_frame(objs, frames=None, margin=0.0):
+    """Which objects leave the camera's frame, and on which frames (any part of their box outside the picture;
+    `margin` is a share of the frame kept clear). Run it on every frame of a move before rendering: a handle or a
+    prop cut by the edge mid-move is what a viewer notices first. Follows camera cuts made with cuts()."""
+    from bpy_extras.object_utils import world_to_camera_view
+
+    sc = bpy.context.scene
+    frames = frames or range(sc.frame_start, sc.frame_end + 1)
+    geo = {"MESH", "CURVE", "FONT", "META", "SURFACE"}
+    items = []  # an empty (an imported model's root) is judged by its meshes, under its own name
+    for o in objs:
+        parts = [o] if o.type in geo else [c for c in o.children_recursive if c.type in geo]
+        items += [(o.name, p) for p in parts]
+    out = {}
+    for f in frames:
+        sc.frame_set(f)
+        cam = sc.camera
+        for name, o in items:
+            pts = [world_to_camera_view(sc, cam, o.matrix_world @ Vector(c)) for c in o.bound_box]
+            front = [p for p in pts if p.z > 0]
+            if front and any(p.x < margin or p.x > 1 - margin or p.y < margin or p.y > 1 - margin for p in front):
+                if f not in out.setdefault(name, []):
+                    out[name].append(f)
+    return out  # {} means everything stays inside the frame
+
+
+def drop(ob, start, height, slow=1.0, bounces=2, restitution=0.35):
+    """A ballistic fall onto the object's current spot from `height` metres above, starting at frame `start`, timed
+    by real gravity: at real speed a 20 cm drop lasts only about 6 frames at 30 fps, so slow=0.25 gives a 4x slow
+    motion rendered at its true time step (never interpolate afterwards). Each bounce keeps `restitution` of its
+    speed (0.3-0.5 fruit, 0.6 a ball). Keys every frame. Returns the frame where it comes to rest."""
+    fps = bpy.context.scene.render.fps
+    g = 9.81
+    rest = ob.location.copy()
+    phases = [("fall", height)]
+    v = math.sqrt(2 * g * height)
+    for _ in range(bounces):
+        v *= restitution
+        phases.append(("bounce", v))
+    frame = start
+    for kind, val in phases:
+        if kind == "fall":
+            dur = math.sqrt(2 * val / g)
+            pos = lambda tt, h0=val: h0 - 0.5 * g * tt * tt
+        else:
+            dur = 2 * val / g
+            pos = lambda tt, v0=val: v0 * tt - 0.5 * g * tt * tt
+        n = max(1, round(dur * fps / slow))
+        for k in range(n + 1):
+            ob.location = rest + Vector((0, 0, max(0.0, pos(dur * k / n))))
+            ob.keyframe_insert("location", frame=frame + k)
+        frame += n
+    ease(ob, "LINEAR")
+    return frame
+
+
+def wrap_label(ob, image_path, z0, height, body=None, turns=1.0, rotation_deg=0.0, label_rough=0.3):
+    """Print a label image round a can, bottle or jar (an object turned round Z): the image wraps `turns` times
+    round the body, from height z0 for `height` metres (object space); above and below it the body material shows
+    (default brushed aluminium). Needs no UVs. Make the label image as wide as the circumference allows
+    (aspect = 2*pi*radius / height)."""
+    base = body or material(ob.name + " body", "metal_brushed")
+    m = base.copy()
+    m.name = ob.name + " label"
+    nt = m.node_tree
+    bsdf = node(nt, "BSDF_PRINCIPLED")
+    coord = nt.nodes.new("ShaderNodeTexCoord")
+    sep = nt.nodes.new("ShaderNodeSeparateXYZ")
+    nt.links.new(coord.outputs["Object"], sep.inputs[0])
+    at = nt.nodes.new("ShaderNodeMath")
+    at.operation = "ARCTAN2"
+    nt.links.new(sep.outputs["Y"], at.inputs[0])
+    nt.links.new(sep.outputs["X"], at.inputs[1])
+    u = nt.nodes.new("ShaderNodeMath")
+    u.operation = "MULTIPLY_ADD"
+    u.inputs[1].default_value = turns / (2 * math.pi)
+    u.inputs[2].default_value = 0.75 + rotation_deg / 360.0  # the label's centre faces -Y (towards a default camera)
+    nt.links.new(at.outputs[0], u.inputs[0])
+    v = nt.nodes.new("ShaderNodeMapRange")
+    v.inputs["From Min"].default_value = z0
+    v.inputs["From Max"].default_value = z0 + height
+    v.clamp = False
+    nt.links.new(sep.outputs["Z"], v.inputs["Value"])
+    uv = nt.nodes.new("ShaderNodeCombineXYZ")
+    nt.links.new(u.outputs[0], uv.inputs["X"])
+    nt.links.new(v.outputs["Result"], uv.inputs["Y"])
+    tex = nt.nodes.new("ShaderNodeTexImage")
+    tex.image = bpy.data.images.load(image_path, check_existing=True)
+    tex.extension = "REPEAT"  # wraps round the back; the band mask keeps it off the top and bottom
+    nt.links.new(uv.outputs[0], tex.inputs["Vector"])
+    lo = nt.nodes.new("ShaderNodeMath")
+    lo.operation = "GREATER_THAN"
+    lo.inputs[1].default_value = 0.0
+    hi = nt.nodes.new("ShaderNodeMath")
+    hi.operation = "LESS_THAN"
+    hi.inputs[1].default_value = 1.0
+    band = nt.nodes.new("ShaderNodeMath")
+    band.operation = "MULTIPLY"
+    nt.links.new(v.outputs["Result"], lo.inputs[0])
+    nt.links.new(v.outputs["Result"], hi.inputs[0])
+    nt.links.new(lo.outputs[0], band.inputs[0])
+    nt.links.new(hi.outputs[0], band.inputs[1])
+    label = nt.nodes.new("ShaderNodeBsdfPrincipled")
+    nt.links.new(tex.outputs["Color"], label.inputs["Base Color"])
+    label.inputs["Roughness"].default_value = label_rough
+    mix = nt.nodes.new("ShaderNodeMixShader")
+    nt.links.new(band.outputs[0], mix.inputs[0])
+    nt.links.new(bsdf.outputs[0], mix.inputs[1])
+    nt.links.new(label.outputs[0], mix.inputs[2])
+    nt.links.new(mix.outputs[0], node(nt, "OUTPUT_MATERIAL").inputs["Surface"])
+    assign(ob, m)
+    return m
+
+
+def handheld(cam, amount=0.3, speed=1.0):
+    """Subtle handheld sway: noise on the camera's rotation (degrees-scale `amount`, 0.2-0.5 reads as a person,
+    over 1 looks shaky). Needs at least one rotation key or a constraint-free camera; works with paths too."""
+    if not cam.animation_data or not any(fc.data_path == "rotation_euler" for fc in fcurves(cam)):
+        cam.keyframe_insert("rotation_euler", frame=bpy.context.scene.frame_start)
+    for fc in fcurves(cam):
+        if fc.data_path == "rotation_euler":
+            n = fc.modifiers.new("NOISE")
+            n.scale = 40 / max(speed, 0.01)
+            n.strength = math.radians(amount)
+            n.phase = fc.array_index * 13.7
+    return cam
+
+
+def light_link(light, only=None, exclude=None):
+    """Light only some objects (`only`) or everything but some (`exclude`): a rim that must not hit the backdrop,
+    a strong key that washes out a glossy floor. Cycles and EEVEE, 4.0+."""
+    ll = light.light_linking
+    if only:
+        col = collection(light.name + " receivers")
+        for o in only:
+            if o.name not in col.objects:
+                col.objects.link(o)
+        ll.receiver_collection = col
+    if exclude:
+        col = collection(light.name + " excluded")
+        for o in exclude:
+            if o.name not in col.objects:
+                col.objects.link(o)
+        ll.receiver_collection = col
+        for item in col.collection_objects:
+            item.light_linking.link_state = "EXCLUDE"
+    return light
+
+
+# ---------------------------------------------------------------------------------------------------------------
+# QA gate (numbers before "done")
+
+
+def qa(objs, floor_z=0.0, tol=0.002, round_trip=False):
+    """Checks a delivered or imported model in numbers: on the floor or floating, unapplied or negative scale,
+    open or non-manifold edges, inside-out parts, empty material slots, data maps tagged as colour, missing
+    texture files, triangle count. Returns {"pass": bool, "errors": [...], "warnings": [...], "stats": {...}}.
+    Fix every error, explain every accepted warning, then look at it. round_trip=True for a file read back from
+    GLB or FBX: those split vertices at every UV and normal seam, so open edges are counted, not warned about;
+    judge watertightness on the source mesh."""
+    import bmesh
+
+    errors, warns, stats = [], [], {"tris": 0, "objects": 0}
+    meshes = [o for o in objs if o.type == "MESH"]
+    lo, hi, c, size = bounds(meshes)
+    if meshes and abs(lo.z - floor_z) > tol:
+        (errors if lo.z > floor_z + tol else warns).append(f"lowest point at z={lo.z:.4f}, floor at {floor_z}: "
+                                                          + ("floats" if lo.z > floor_z else "sinks into the floor"))
+    stats["size_m"] = [round(v, 4) for v in size]
+    dg = bpy.context.evaluated_depsgraph_get()
+    for o in meshes:
+        stats["objects"] += 1
+        if any(abs(v - 1) > 1e-4 for v in o.scale):
+            warns.append(f"{o.name}: scale {tuple(round(v, 3) for v in o.scale)} not applied (apply before export, bevel, physics)")
+        if any(v < 0 for v in o.scale):
+            errors.append(f"{o.name}: negative scale flips normals on export")
+        me = o.evaluated_get(dg).to_mesh()
+        b = bmesh.new()
+        b.from_mesh(me)
+        stats["tris"] += sum(len(f.verts) - 2 for f in b.faces)
+        nm = sum(1 for e in b.edges if not e.is_manifold and not e.is_boundary)
+        open_ = sum(1 for e in b.edges if e.is_boundary)
+        if nm:
+            warns.append(f"{o.name}: {nm} non-manifold edges")
+        if open_ and round_trip:
+            stats.setdefault("seam_splits", 0)
+            stats["seam_splits"] += open_  # an imported GLB/FBX splits vertices at UV and normal seams
+        elif open_:
+            warns.append(f"{o.name}: {open_} open (boundary) edges: fine for a shell, not for printing or glass")
+        try:
+            vol = b.calc_volume(signed=True)
+            if open_ == 0 and vol < 0:
+                errors.append(f"{o.name}: inside out (normals point in)")
+        except Exception:
+            pass
+        b.free()
+        o.evaluated_get(dg).to_mesh_clear()
+        for i, slot in enumerate(o.material_slots):
+            if slot.material is None:
+                errors.append(f"{o.name}: material slot {i} empty (renders grey or magenta)")
+                continue
+            nt = slot.material.node_tree
+            if not nt:
+                continue
+            for n in nt.nodes:
+                if n.type == "TEX_IMAGE" and n.image:
+                    img = n.image
+                    if img.source == "FILE" and not img.packed_file and not os.path.exists(bpy.path.abspath(img.filepath)):
+                        errors.append(f"{slot.material.name}: missing texture {img.filepath}")
+                    feeds = {l.to_socket.name for l in nt.links if l.from_node == n}
+                    data_in = feeds & {"Roughness", "Metallic", "Normal", "Color"} and any(
+                        l.to_node.type in {"NORMAL_MAP", "BUMP", "DISPLACEMENT"} or l.to_socket.name in {"Roughness", "Metallic"}
+                        for l in nt.links if l.from_node == n)
+                    if data_in and img.colorspace_settings.name not in {"Non-Color", "Raw", "Linear Rec.709", "Generic Data"}:
+                        errors.append(f"{slot.material.name}: {img.name} feeds a data input but is tagged {img.colorspace_settings.name}")
+    return {"pass": not errors, "errors": errors, "warnings": warns, "stats": stats}
+
+
+# ---------------------------------------------------------------------------------------------------------------
+# Checking what came out
+
+
+def check(path, data=False):
+    """Numbers to read beside your own look at the picture: mean brightness, share of near-black and clipped
+    pixels. A render with mean < 0.05 is black (no light, wrong camera, all hidden); clipped > 2% on a product
+    means blown highlights. Under a second at 1080x1920 (numpy). `cast` is measured on the whole picture: a warm
+    product (wood, copper) fills it with warm pixels by itself, so judge a cast on the backdrop and the whites."""
+    import numpy as np
+
+    img = bpy.data.images.load(path, check_existing=False)
+    w, h = img.size
+    px = np.empty(w * h * 4, dtype=np.float32)
+    img.pixels.foreach_get(px)
+    bpy.data.images.remove(img)
+    px = px.reshape(-1, 4)
+    lum = 0.2126 * px[:, 0] + 0.7152 * px[:, 1] + 0.0722 * px[:, 2]
+    mean, black, clip = float(lum.mean()), float((lum < 0.02).mean()), float((lum > 0.98).mean())
+    if data:  # depth, normal, mask: only an empty picture is wrong
+        verdict = "empty" if (black > 0.995 or clip > 0.995) else "ok"
+    else:
+        verdict = "black" if mean < 0.05 else ("blown" if clip > 0.02 else ("dark" if mean < 0.12 else "ok"))
+    r, g, b = (float(px[:, i].mean()) for i in range(3))
+    cast = "warm" if r > b * 1.25 else ("cool" if b > r * 1.25 else "neutral")
+    magenta = float(((px[:, 0] > 0.7) & (px[:, 2] > 0.7) & (px[:, 1] < 0.3)).mean())
+    if not data and magenta > 0.005:
+        verdict = "magenta"  # a missing texture: bm.qa() lists it
+    return {"path": path, "size": [w, h], "mean": round(mean, 3), "black": round(black, 3),
+            "clipped": round(clip, 3), "cast": cast, "magenta": round(magenta, 4), "verdict": verdict}
+
+
+def save_blend(path, pack=False):
+    """Save the scene. pack=True puts every texture, HDRI and font inside the .blend: do it before sending the
+    file to another machine (a render tool, a farm, a colleague), or it renders with pink missing textures."""
+    os.makedirs(os.path.dirname(os.path.abspath(path)) or ".", exist_ok=True)
+    if pack:
+        bpy.ops.file.pack_all()
+    bpy.ops.wm.save_as_mainfile(filepath=os.path.abspath(path), compress=True)
+    return path

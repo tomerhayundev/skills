@@ -1,0 +1,128 @@
+"""Turn a rendered PNG sequence into a video and a contact sheet, with ffmpeg only (run with normal Python).
+
+python encode.py <frames folder> [--fps 30] [--out clip.mp4] [--sheet sheet.png] [--every 8] [--loop 1]
+python encode.py <layer stills folder> --sheet-only --every 1 --cols 8 --sheet ladder.png
+
+- clip.mp4: H.264 High, yuv420p, BT.709 tagged (colours do not shift after upload), crf 16, +faststart.
+- sheet.png: every Nth frame tiled 4 across with its frame number, to look at the whole clip in one picture
+  before calling it done.
+- --loop N repeats the clip N extra times (for a turntable preview).
+Frames numbered 0001.png ... are used as they are; any other names (L1_model.png, L2_colour.png) are taken in
+natural order and listed. Exits non-zero with ffmpeg's message if anything fails.
+"""
+import argparse
+import glob
+import math
+import os
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+
+
+def natural(path):
+    return [int(t) if t.isdigit() else t.lower() for t in re.split(r"(\d+)", os.path.basename(path))]
+
+
+def ffmpeg():
+    exe = shutil.which("ffmpeg")
+    if not exe:
+        sys.exit("ffmpeg not found: install it (winget install Gyan.FFmpeg / brew install ffmpeg / apt install ffmpeg)")
+    return exe
+
+
+def run(cmd):
+    p = subprocess.run(cmd, capture_output=True, text=True)
+    if p.returncode:
+        sys.exit("ffmpeg failed:\n" + p.stderr[-2000:])
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("frames")
+    ap.add_argument("--fps", type=float, default=30)
+    ap.add_argument("--out")
+    ap.add_argument("--sheet")
+    ap.add_argument("--every", type=int, default=0, help="sheet: one frame in N (default: about 12 frames)")
+    ap.add_argument("--loop", type=int, default=0)
+    ap.add_argument("--crf", type=int, default=16)
+    ap.add_argument("--cols", type=int, default=0, help="sheet columns (default 4; the layer ladder reads best in one row)")
+    ap.add_argument("--sheet-only", action="store_true", help="only the contact sheet (layer stills, a board)")
+    a = ap.parse_args()
+
+    files = sorted(glob.glob(os.path.join(a.frames, "*.png")), key=natural)
+    if not files:
+        sys.exit(f"no PNG frames in {a.frames}")
+    m = re.match(r"(.*?)(\d+)\.png$", os.path.basename(files[0]))
+    seq = m and all(os.path.basename(f) == f"{m.group(1)}{int(m.group(2)) + i:0{len(m.group(2))}d}.png"
+                    for i, f in enumerate(files))
+    if seq:
+        prefix, digits, start = m.group(1), len(m.group(2)), int(m.group(2))
+        pattern = os.path.join(a.frames, f"{prefix}%0{digits}d.png")
+    else:  # named stills or a frame list (ladder, board, 1/61/121): copies in natural order, real labels kept
+        tmp = tempfile.mkdtemp(prefix="encode_")
+        for i, f in enumerate(files, 1):
+            shutil.copyfile(f, os.path.join(tmp, f"{i:04d}.png"))
+        print("order", " | ".join(os.path.basename(f) for f in files))
+        pattern, start = os.path.join(tmp, "%04d.png"), 1
+        labels = [os.path.splitext(os.path.basename(f))[0] for f in files]
+    exe = ffmpeg()
+
+    out = a.out or os.path.join(os.path.abspath(a.frames), "..", os.path.basename(os.path.normpath(a.frames)) + ".mp4")
+    if not a.sheet_only:
+        cmd = [exe, "-y", "-loglevel", "error", "-framerate", str(a.fps), "-start_number", str(start)]
+        if a.loop:
+            cmd += ["-stream_loop", str(a.loop)]
+        # BT.709 tags on every field (plain -color_* flags tag only some from PNG input), limited range, closed
+        # GOP of half a second, High profile: plays the same on phones, social apps and video sites.
+        vf = ("scale=trunc(iw/2)*2:trunc(ih/2)*2:out_color_matrix=bt709:out_range=tv,"
+              "setparams=colorspace=bt709:color_primaries=bt709:color_trc=bt709:range=tv,format=yuv420p")
+        gop = max(1, round(a.fps / 2))
+        cmd += ["-i", pattern, "-c:v", "libx264", "-profile:v", "high", "-crf", str(a.crf), "-vf", vf,
+                "-g", str(gop), "-bf", "2", "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709",
+                "-color_range", "tv", "-movflags", "+faststart", out]
+        run(cmd)
+        print("video", os.path.abspath(out), f"{len(files)} frames at {a.fps} fps = {len(files) / a.fps:.2f} s")
+
+    sheet = a.sheet or os.path.join(os.path.dirname(os.path.abspath(out)), "sheet.png")
+    every = a.every or max(1, math.ceil(len(files) / 12))
+    if not seq:  # label each tile with its own file name (frame 61, L3_surface), not its place in the list
+        picked = labels[::every]
+        cols = min(4, len(picked)) if a.cols == 0 else a.cols
+        rows = math.ceil(len(picked) / cols)
+        inputs, chains = [], []
+        for i, (f, lab) in enumerate(zip(files[::every], picked)):
+            inputs += ["-i", f]
+            txt = lab.lstrip("0") or "0"
+            txt = txt.replace(":", "").replace("'", "")
+            chains.append(f"[{i}:v]scale=360:-2,drawtext=text='{txt}':x=8:y=8:fontsize=22:fontcolor=yellow:"
+                          f"box=1:boxcolor=black@0.5[t{i}]")
+        while len(chains) < cols * rows:  # empty tiles fill the last row
+            i = len(chains)
+            chains.append(f"[0:v]scale=360:-2,drawbox=c=0x222222:t=fill[t{i}]")
+        fc = ";".join(chains) + ";" + "".join(f"[t{i}]" for i in range(cols * rows)) +             f"xstack=inputs={cols * rows}:layout=" + "|".join(
+                f"{'+'.join(['w0'] * (i % cols)) or '0'}_{'+'.join(['h0'] * (i // cols)) or '0'}" for i in range(cols * rows)) +             ":fill=0x222222"
+        if cols * rows == 1:
+            fc = chains[0].replace("[t0]", "")
+        p = subprocess.run([exe, "-y", "-loglevel", "error", *inputs, "-filter_complex", fc, "-frames:v", "1", sheet],
+                           capture_output=True, text=True)
+        if not p.returncode:
+            print("sheet", os.path.abspath(sheet), f"{len(picked)} tiles")
+            return
+    tiles = math.ceil(len(files) / every)
+    cols = min(4, tiles) if a.cols == 0 else a.cols
+    rows = math.ceil(tiles / cols)
+    vf = (f"select='not(mod(n\\,{every}))',scale=360:-2,"
+          f"drawtext=text='%{{eif\\:n*{every}+{start}\\:d}}':x=8:y=8:fontsize=22:fontcolor=yellow:box=1:boxcolor=black@0.5,"
+          f"tile={cols}x{rows}:padding=4:color=0x222222")
+    p = subprocess.run([exe, "-y", "-loglevel", "error", "-start_number", str(start), "-i", pattern, "-vf", vf,
+                        "-frames:v", "1", sheet], capture_output=True, text=True)
+    if p.returncode:  # drawtext needs a font; fall back to a sheet without numbers
+        vf = f"select='not(mod(n\\,{every}))',scale=360:-2,tile={cols}x{rows}:padding=4:color=0x222222"
+        run([exe, "-y", "-loglevel", "error", "-start_number", str(start), "-i", pattern, "-vf", vf, "-frames:v", "1", sheet])
+    print("sheet", os.path.abspath(sheet), f"every {every} frames")
+
+
+if __name__ == "__main__":
+    main()

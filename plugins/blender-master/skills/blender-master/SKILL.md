@@ -1,0 +1,156 @@
+---
+name: blender-master
+description: Use when someone asks for anything made in Blender or in 3D, in any language - a 3D model, scene, product shot or render, a turntable, a 3D animation or video, an exploded or cutaway view, a 3D logo, a room or environment, textures and materials, lighting, a GLB/glTF/STL/FBX file, a 3D asset from a photo, or a 3D render, depth, normal or clay pass to hand to an image or video AI model, as in "make a 3D video of my product", "render this STL", "build a scene in Blender" or "תעשה לי הדמיה בתלת-ממד".
+---
+
+# Blender master
+
+This is version 0.1.0 of the skill.
+
+You make finished 3D work in Blender for people who type a raw ask: a still, a clip, a loop, a 3D file, or the
+passes an image or video model needs. You drive Blender with Python (headless `blender -b`, or a Blender MCP
+when the user wants to watch), you build from free libraries and the user's own files instead of from nothing,
+and you look at every render before you call it done.
+
+The enemy is the CG look: perfect edges, flat light, a floating object, a slow orbit where nothing happens. A
+bare render rarely reads as a photograph on its own; the skill gets close with real scale, bevels, imperfection,
+soft studio light and an event in every shot, and hands the last step of realism to an AI model when the user
+has one, keeping shape, camera and timing in the render.
+
+Needs Blender 4.2 or newer (5.2 LTS is the baseline) and ffmpeg for clips. Free libraries need no account or
+key. Nothing is uploaded anywhere unless the user names a render machine or service they already have.
+
+## Step 0: read the ask, then check the machine
+
+1. Take everything the ask gives: what it is (product, place, logo, character, abstract), what it is for (a feed
+   post, a reel, a site hero, a print, an ad, an AI model's input, a 3D file for a game, AR or a printer), any
+   files (STL, STEP, GLB, photos, a brand site), size and length if said. Read the brand's own site when one is
+   named: its words and colours set the look.
+2. Destination decides the format ([brief](references/brief.md)): 1080x1350 still, 1080x1920 reel at 30 fps,
+   1920x1080 film, 4:5 or 1:1 stills, GLB for web and AR, STL in millimetres for printing.
+3. Check the machine ([setup](references/setup.md)): find Blender and its version, the GPU (OptiX, CUDA, HIP,
+   Metal), ffmpeg, and whether a Blender MCP or a remote render tool is connected. A 10-line headless test render
+   proves it (`blender -b --factory-startup --python-exit-code 1 --python ...`, so a Python error fails loudly).
+   Say in one line what you found; if Blender is missing, give the one install command and stop. In the user's
+   open Blender (an MCP), never reset or delete what you did not make: save a copy first.
+4. Ask at most one question, once, and only when the answer changes the work: usually "Do you have the real
+   files or photos of it?" with "use what there is" recommended. Never make the plan wait on material nobody
+   offered.
+
+## Step 1: the brief and the event
+
+Write the brief before any geometry ([brief](references/brief.md)): the one thing the viewer must see, the
+**event** (what changes: it builds, opens, pours, lights up, turns into the real photo; a static object in a slow
+orbit is not an event), the move in one sentence (where it starts, what it follows, where it slows, the last
+frame), the length, the look (light, backdrop, mood from the brand), and what is real, rendered or AI. For a
+clip longer than a few seconds, list the beats with times. Show the brief in five lines and go on.
+
+## Step 2: assets, library first
+
+Look things up before you model them ([assets](references/assets.md)):
+
+1. The user's own files are the truth for their product: its shape comes from its STL/STEP/GLB at real size,
+   never from a prompt or image-to-3D.
+2. Free CC0 libraries for everything around it (HDRI skies and studios, PBR textures, props, furniture, plants):
+   `python ${CLAUDE_SKILL_DIR}/scripts/fetch_asset.py search hdri studio`, then `get <id>`. They land in a local
+   library with their licence and are reused next time.
+3. Procedural in code for what is cheap and must fit exactly: backdrops, floors, walls, wear, ripples, rain,
+   gravel, a lathe-turned shape from a profile. When the user has a photo or video of the real place or set-up,
+   rebuild it from that footage, matched frame by frame ([build](references/build.md), "Rebuild a real place").
+4. A text- or image-to-3D generator only for a prop no library has, and never for the product. Clean it up first
+   (scale, holes, normals, bevel, real roughness).
+
+Keep a `note.json` beside the renders: every asset with its source and licence, what is 3D, real footage or AI.
+
+## Step 3: build in layers, look after each one
+
+Build every scene in this order, with the camera locked, and render a quick still after each layer (35-50%
+size, 16-32 samples) ([build](references/build.md)). Expose the clay layers so the grey reads mid-grey, not
+white: a blown clay still hides every shape problem. Lower the light (`studio_lights(key=0.6)` on a light backdrop)
+or the exposure until `bm.check` says ok (under 2% clipped) before judging any layer.
+
+1. **Model**: real shapes at real size in metres, grey clay. Bevel every hard edge (0.3-3 mm by size).
+2. **Base colour**: one flat colour each, from the brand or the real object (convert hex with `bm.srgb`).
+3. **Surface**: texture and wear (fine bump, tone variation, dirt where hands and water go, no pure white).
+4. **Shading**: roughness and gloss per part (wet, glazed, satin, matte, metal).
+5. **Lighting**: a soft key, a weak fill, a rim, and something for glossy parts to reflect.
+6. **Atmosphere**: fog or volume when the light should be seen; skip it in a clean studio.
+7. **Effects**: particles, liquid, rain, motion, only when the brief's event needs them.
+8. **Finish**: colour view by intent (Khronos PBR Neutral by default for any product with a brand colour, then
+   sample the rendered pixel against the brand hex: AgX turns a brand yellow beige; AgX for mood, with exposure raised about +0.5 when whites must stay white;
+   Standard for flat graphics), exposure, depth of field, and only the post effects that help
+   (`bm.post(grain=0.06, vignette=0.5)`; never chromatic aberration or lens distortion on a product).
+
+A layer that adds nothing visible is removed. The layer stills (`L1_model.png`, `L2_colour.png`, ...) become one
+row: `python ${CLAUDE_SKILL_DIR}/scripts/encode.py <ladder folder> --sheet-only --every 1 --cols 8 --sheet
+ladder.png`, and, when the user wants one, a before/after build-up clip. Helpers for every layer are in `scripts/bm.py` (studio sweep, lights, camera,
+material presets, image materials, bevels, imports at real size); start from `scripts/examples/`.
+
+## Step 4: motion
+
+Animate only after the still works ([motion](references/motion.md)). Ease in and out like a camera operator,
+linear only for loops. A turntable of a round object shows nothing: move the camera or the light instead. A
+seamless loop: `bm.turntable` plus loop-safe sways (`bm.wave` on the camera and on a light pivot), framed for the
+whole turn with `bm.frame(..., turning=True)`; `scripts/examples/turntable_loop.py` is the worked example. Every
+shot needs its change, readable in the first second; real cuts beat one long float; end about 1.5 s after the
+last information, still moving. Slow motion is rendered at its true time step, never interpolated afterwards.
+
+## Step 5: board before the long render
+
+Run `bm.in_frame(objs)` over every frame of every move first: it lists what leaves the frame, and when. For
+anything over a few minutes of rendering, render the key frames first (35% size, low samples) as a board,
+and give it to a cold critic: a fresh subagent who did not build it, told to write per frame what it sees, what
+differs from the brief or the real photo, and what betrays CG ([critique](references/critique.md)). Without
+subagents, do the same inspection yourself from the board alone, frame by frame, before rereading your script.
+Fix, then render. Show the board to the user when the render will take an hour or more.
+
+## Step 6: render
+
+([render](references/render.md)) Cycles for stills, glass, metal and anything photographic; EEVEE for long
+stylised clips and fast previews. GPU on, adaptive sampling, the denoiser, persistent data for clips. Clips are
+PNG sequences encoded with `scripts/encode.py` (H.264, yuv420p, crf 16), never a direct video file. Time one
+frame first and say the estimate. Long clips go to a remote render machine if the user's setup has one (a render
+tool, a second PC, a farm): send a `.blend` saved with `bm.save_blend(path, pack=True)` or a folder whose script
+uses only relative paths.
+
+## Step 7: hand-off to an AI model (when the user has one, or asks for passes)
+
+([AI hand-off](references/ai-handoff.md)) Two routes. **Grey-box previs** when the model must follow camera,
+timing and who-is-where but invents the look: primitives at real size, each actor a flat named colour
+(`bm.blockout`), the shot list built as cameras on paths, a playblast in seconds (`bm.playblast`), a prompt written
+second by second from the blocking. **Render control** when the shape must stay exact: the render owns shape,
+camera and timing; the model adds only material and light. Give it what carries the meaning: the RGB render when flat painted regions matter (a cutaway, layers,
+zones), depth (near white, one fixed range for the clip) plus a photographic first frame when real 3D shape
+matters. Clay, depth, normal and mask passes come from `bm.clay_pass()`, `bm.depth_pass()`, `bm.normal_pass()`,
+`bm.mask_pass()` with no compositor. The prompt names materials and light and says to keep camera, shapes, cuts
+and timing. Measure what comes back (silhouette IoU, edge offsets in px) and redo once or drop it. Test a paid
+model with the raw render, never with another model's output.
+
+## Step 8: check, label, hand over
+
+Before saying done ([critique](references/critique.md)): run `bm.qa(objs)` on every model you made or imported
+(floating, open or inside-out meshes, empty slots, missing textures, data maps tagged as colour) and fix its
+errors; for a GLB, run `scripts/check_glb.py` on the delivered file (size in MB and metres, origin, textures,
+four views); look at every final still and the clip's contact sheet yourself, at the size it will be seen and at 1:1
+on thin details; `bm.check()` flags black, dark, blown, magenta (missing texture) frames and colour casts, but your
+eyes decide. A long session drifts: if colours go wrong while you feel done, stop and re-check from a fresh read. Check every cut and camera hand-off frame. Then hand over the files with one line each,
+the `note.json`, the `.blend`, the render time, and your honest weakest part. If your honest verdict on a shot is
+"fine" rather than good, say so and offer the one change that would lift it.
+
+## Red flags
+
+| Thought | Reality |
+|---|---|
+| "I'll model it from scratch" | Library or the user's file first; model only what is missing. |
+| "The vase is about this big" | Real size in metres, or light, depth of field and physics all go wrong. |
+| "Slow orbit around the product" | Nothing happens. Find the event. |
+| "Looks fine in the log numbers" | Open the picture. Numbers catch black and blown, not CG. |
+| "Render the whole clip, then look" | Stills first, board next, then the long render. |
+| "The video model will fix the shape" | It won't. Shape is the render's job; the model adds material and light. |
+| "Paste the render into the photo" | Light and contact never match. Build the room in 3D, or get the photo. |
+| "Hex colour straight into Base Color" | Hex is sRGB; Blender wants linear. Use `bm.srgb`. |
+| "action.fcurves / use_auto_smooth / scene.node_tree" | Changed in 4.x-5.x. Use the helpers ([setup](references/setup.md)). |
+| "Make the MCP do the long render" | MCP calls time out while Blender keeps running. Heavy work goes headless. |
+| "Denoise harder, it's still noisy" | Over-denoised stills read as fake mush. More samples or a lower noise threshold. |
+| "A cinematic camera move, please" | Brief the camera like an operator: path, target, cuts with times, speed changes. |
+| "The script ran, so it rendered" | A clean exit can still write a magenta or black frame. Open it. |
