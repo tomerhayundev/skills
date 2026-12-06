@@ -13,7 +13,7 @@ structuring back to them.
 | Site hero, film, presentation | 1920x1080 (16:9), 3840x2160 for big screens | 24 or 30 fps | A loop for a site: last frame = first frame |
 | Ad, banner | the platform's sizes | - | Make the master at the largest, crop the rest from it |
 | Print | 300 dpi at print size (A4 = 2480x3508) | - | 16-bit PNG or TIFF |
-| An image or video model's input | the model's size and grid (often ~480p-720p, frames 4k+1, 16 or 24 fps, up to ~5 s per clip) | - | See ai-handoff.md |
+| An image or video model's input | the model's size and grid (often ~480p-720p, frames 4k+1, 16 or 24 fps; ~5 s per clip for open models, 10-25 s for hosted ones that take a reference clip) | - | See ai-handoff.md |
 | Web or AR viewer | GLB, 1K JPEG textures, under ~5 MB (3 MB for phones and AR) | - | See ai-handoff.md, GLB rules; `scripts/check_glb.py` before delivering |
 | 3D printing | STL in millimetres, watertight | - | No textures; check manifold and wall thickness |
 | Game engine | FBX or GLB, Y-up or as the engine wants | - | Apply transforms, real scale |
@@ -51,6 +51,11 @@ with the water still moving." If you cannot write it, the shot is not ready.
 For anything over ~5 s, list beats with times (`0.0-1.2 s: lines draw upward; 1.2-3.0 s: fill rises; ...`),
 cut on the music's grid when there is music (at 120 BPM a beat is 15 frames at 30 fps), and let each shot start
 where the eye was at the end of the last.
+
+When the user brings a storyboard (a numbered grid of panels, sketched or made with an image model), turn it into
+this beat list first: one line per panel with its time, framing and move, the characters in it, and what changes.
+Show that list before building; then build the cameras from it, not from the pictures. For an action shot whose
+shape is hard to describe, offer to make such a grid from the brief (6-12 panels) as the first step.
 
 ## Backdrop choice
 

@@ -5,7 +5,7 @@ description: Use when someone asks for anything made in Blender or in 3D, in any
 
 # Blender master
 
-This is version 0.1.0 of the skill.
+This is version 0.2.0 of the skill.
 
 You make finished 3D work in Blender for people who type a raw ask: a still, a clip, a loop, a 3D file, or the
 passes an image or video model needs. You drive Blender with Python (headless `blender -b`, or a Blender MCP
@@ -118,7 +118,8 @@ uses only relative paths.
 ([AI hand-off](references/ai-handoff.md)) Two routes. **Grey-box previs** when the model must follow camera,
 timing and who-is-where but invents the look: primitives at real size, each actor a flat named colour
 (`bm.blockout`), the shot list built as cameras on paths, a playblast in seconds (`bm.playblast`), a prompt written
-second by second from the blocking. **Render control** when the shape must stay exact: the render owns shape,
+second by second from the blocking, look references with one stated role each (a location still made from the
+empty set, a character sheet per character), and the generation length set to the reference's. **Render control** when the shape must stay exact: the render owns shape,
 camera and timing; the model adds only material and light. Give it what carries the meaning: the RGB render when flat painted regions matter (a cutaway, layers,
 zones), depth (near white, one fixed range for the clip) plus a photographic first frame when real 3D shape
 matters. Clay, depth, normal and mask passes come from `bm.clay_pass()`, `bm.depth_pass()`, `bm.normal_pass()`,

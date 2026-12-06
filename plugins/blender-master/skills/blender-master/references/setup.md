@@ -33,7 +33,11 @@ so a Python error makes the process fail instead of exiting 0 with nothing rende
 | A Blender MCP (official add-on, Blender 5.1+; or a community one) | Working in the user's open Blender while they watch; inspecting their file; quick viewport screenshots | Calls time out after ~30-40 s while Blender keeps working, so never render or bake through it. Save first: it runs code with no undo safety. Inspect the scene before changing anything; respect their names and structure. |
 | The GUI by hand | Never for you; only as an instruction when the user wants to do a step themselves | |
 
-Never require an MCP: if its tools are missing, work headless.
+Never require an MCP: if its tools are missing, work headless. When the user wants the official one and it does not
+answer: the add-on installed in Blender (its page says a drag-and-drop install has to be done twice), Preferences >
+System > Network > Allow Online Access on, the add-on's bridge server started, then ask it for the scene's object
+list as the test. Tell the user what the add-on's page warns: it runs code inside their Blender, so save first and
+install it only from the official source.
 
 What agents driving Blender do well: assembling scenes from primitives and library assets, lights, cameras,
 simple materials, batch work, reading the scene and fixing script errors in a loop. What they do badly: organic

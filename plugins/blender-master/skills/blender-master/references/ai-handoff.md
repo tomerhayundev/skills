@@ -12,29 +12,65 @@ blocking fixes structure for almost no render time:
    Each actor or product a distinct flat colour (`cmap = bm.blockout({can: "blue", lemon: "yellow"})`, returned
    as one line per colour). Leave liquids, fizz, bubbles, spray, smoke and faces out of the blockout: describe them
    in the prompt at their times. Ninety pink spheres for fizz read as balls, not bubbles.
+   Size the set for the action and keep it bare: a chase needs room to run (a first set built from a location
+   picture came out too small for one and was scaled up by half), and bushes, clutter and texture come from the
+   model. Model only what the camera passes and the actors touch: floor, walls, doors, the props they use.
 2. Cameras on paths per the shot list (motion.md), one camera per shot, cut with
    `bm.cuts([(cam1, 1), (cam2, 73), ...], end=240)`; speed ramps, subtle handheld if needed; drops and bounces with
    `bm.drop(ob, start, height, slow=0.25)`. Keep the 180-degree rule across cuts. Run `bm.in_frame(objs)`: nothing
    that matters may touch the frame edge mid-move.
    Frame rate and length follow the video model, not the reel: 24 fps (or the model's 16), frame counts on its grid
-   (4k+1 for most open models), and shots no longer than the model takes (often about 5 s). A 10 s ad usually goes
-   to the model as separate shots joined in the edit, each from its own cut, not as one long clip.
-3. `bm.playblast(folder)` (Workbench flat colours, seconds per shot), then `encode.py`.
+   (4k+1 for most open models), and shots no longer than the model takes. Look the length up for the model in use:
+   open models make about 5 s, reference-driven hosted models now take 10-25 s with a reference clip. Set the
+   generation length to the reference's exact length; a longer ad goes as separate shots joined in the edit. Draft
+   at the model's low resolution first (cheaper, same motion) and render the final only when the motion is right.
+3. The blocking clip, then `encode.py`. Which kind depends on how the model uses it (tested A/B, one hallway walk,
+   same prompt and seed, on a video-to-video restyle model):
+   - **A model that takes separate look references** (character sheets, location stills) and reads the clip for
+     motion: `bm.playblast(folder)`, Workbench flat colours in seconds, each colour named in the prompt.
+   - **A restyle model that turns the clip itself into the picture**: it keeps the clip's tones, so render the
+     blocking lit, with colours near the final ones (beige walls, a dark coat, warm light):
+     `bm.playblast(folder, engine="EEVEE")` with the scene's own lights. In the test the lit version came back as a
+     believable warm corridor with light pools on the walls; the flat version's grey floor came back as dark
+     cracked tiles and its far door as a lit window. A saturated code colour leaks: the red head of the actor came
+     back as a glowing red ball in both. Neither turned a box into a person: put people in from a character sheet,
+     or as a rough figure, not a box.
 4. The prompt has two halves: **structure** (the blocking clip: "follow this clip's camera, cuts and timing
    exactly"; a second-by-second description written from the blocking, since you built every camera) and
    **style** ("the blue cylinder is a <product> can, the yellow spheres are lemons", the look, the light). Change
    only the style half to pitch two or three looks over one approved edit.
 5. Client notes are re-cuts in Blender, not re-prompts: change the blocking and run again.
 
+**Look references when no final look is built in Blender:** the model needs to know what each colour becomes, or
+it invents faces and rooms.
+- A **location still** per place: render the empty set from the shot's camera (actors hidden) and have an
+  image-edit model turn it into a live-action still: "turn this low-poly 3D scene into a realistic film still of
+  <place>; keep the layout exactly: same camera angle, wall and floor lines, the doors and props in the same places
+  and sizes; no people, no text". Tested: doors and a box stayed within 1-2% of the frame of the blockout; the look
+  drifted further than asked ("worn" came back derelict, with rubble), so name the condition you want ("lived-in,
+  clean"). Put it beside the blockout frame (hstack, build.md) and redo it if anything moved.
+- A **character sheet** per person or creature (front, side, face on one neutral sheet), from the user's photos or
+  made with an image model, the same one for every shot.
+- A **voice clip** per speaking character when the model takes audio references, for the same voice in every
+  shot.
+
 **The first-frame still must be frame 1 of the blocking**: same camera, lens, positions and sizes, or the model
 fights the mismatch. Build both from one scene script with a look switch (`--look block` assigns the blockout
 colours, `--look final` the real materials and lights), render the still from shot 1's camera at frame 1, and
 put them side by side (the hstack command in build.md) to check before handing over. Two separate scripts drift.
 
-**Prompt template** (the second half changes, the first never does):
+**Prompt template** (the second half changes, the first never does). Every reference gets one line saying what
+it owns: the images own the look, the clip owns camera, layout, route and timing. Before generating, check each
+number against the order the files were uploaded in: a swapped pair (the wife given the hallway's number) wastes a
+paid run.
 ```
-Use <still.png> as the FIRST FRAME and <blocking.mp4> as the motion reference. Copy its camera, cuts and timing
-exactly. <aspect>, <fps>, <length>, <n> hard cuts, no dissolves, no whip pans, no shake.
+REFERENCES
+Video 1 = the motion reference: camera angles, framing, the continuous camera path, layout, who walks where, timing.
+Image 1 = <character>'s identity: face, hair, build, clothes.     (one line per character sheet)
+Image 2 = <location>'s look: surfaces, light, details. Keep its layout and the walking route from Video 1.
+Image 3 = the FIRST FRAME (when the model takes one).   Audio 1 = <character>'s voice.
+Use Video 1's camera, cuts and timing exactly. <aspect>, <fps>, <length = the reference's length>, <n> hard cuts,
+no dissolves, no whip pans, no shake.
 STRUCTURE
 0.0-3.0 s  SHOT 1: <framing, lens feel, move>. 0.8 s: <event>. 1.0-1.6 s: <event>.
 CUT at 3.0 s
@@ -108,7 +144,8 @@ Its mistakes spread through the whole clip: check it closely before using it.
   the last pins the product at both ends; drift shows late, so check the final frames zoomed in. Keep logos facing
   the camera, not corner-pinned on a fast pan.
 - Limits of current video models: fast moves smear, an empty floor under a moving camera looks stuck, clips are
-  short (around 5 s, frame counts on a 4k+1 grid, made at ~480-720p and 16-24 fps). Keep cameras smooth, no added
+  short (about 5 s for open models on a 4k+1 grid at ~480-720p and 16-24 fps; 10-25 s for hosted models that take
+  a reference clip: look it up). Keep cameras smooth, no added
   shake or blur in the control.
 - Test a paid model with the raw render. Feeding it another model's output only polishes that output.
 - Every AI-made clip is labelled as such in `note.json`, and the user approves it before it is published.
