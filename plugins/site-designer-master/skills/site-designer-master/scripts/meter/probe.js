@@ -11,9 +11,29 @@
 
   // Shifts count from the moment the page's render-blocking styles arrived (see meter.mjs): an unstyled first paint
   // is how a page read from files can load, never how a served page looks.
-  function styledShifts() {
+  // A page narrower than a headless window is drawn in a frame, which paints before the fonts the page preloads have
+  // arrived; a phone opening the page draws once. Framed, and only when the page preloads its fonts, shifts count
+  // from the moment those fonts are ready.
+  function shiftClock() {
     var from = window.__sdmStyles || 0;
+    if (window.__sdmFramed && document.querySelector('link[rel=preload][as=font]')) from = Math.max(from, window.__sdmFonts || 0);
+    return from;
+  }
+  function styledShifts() {
+    var from = shiftClock();
     return shifts.reduce(function (sum, e) { return e.startTime >= from ? sum + e.value : sum; }, 0);
+  }
+
+  // What moved most, so a layout-shift finding names the element and when it moved.
+  function movedMost() {
+    var from = shiftClock(), best = null;
+    shifts.forEach(function (e) {
+      if (e.startTime < from || (best && best.value >= e.value)) return;
+      var src = (e.sources || []).filter(function (x) { return x.node && x.node.nodeType === 1 || (x.node && x.node.parentElement); })[0];
+      var node = src && (src.node.nodeType === 1 ? src.node : src.node.parentElement);
+      best = { value: Math.round(e.value * 1000) / 1000, at: Math.round(e.startTime), sel: node ? sel(node) : '?', from: src ? Math.round(src.previousRect.y) : null, to: src ? Math.round(src.currentRect.y) : null };
+    });
+    return best;
   }
 
   if (document.readyState !== 'complete') await new Promise(function (r) { addEventListener('load', r, { once: true }); });
@@ -85,6 +105,17 @@
     });
   }
 
+  var SAMPLES = { hebrew: 'אבגדהוזחטיכלמנסעפצקרשת', arabic: 'ابتثجحخدذرزسشصضطظعغفقكلمنهوي', cyrillic: 'абвгдежзийклмнопрстуфхцчшщ' };
+  var drawn = {};
+  function drawnWithoutGlyphs(fam, weight, script) {
+    var key = fam + '|' + weight + '|' + script;
+    if (key in drawn) return drawn[key];
+    var c = document.createElement('canvas').getContext('2d');
+    var w = function (stack) { c.font = weight + ' 40px ' + stack; return c.measureText(SAMPLES[script]).width; };
+    // Without glyphs of its own the face leaves the letters to the fallback, so they measure exactly as the fallback alone.
+    return (drawn[key] = ['serif', 'monospace'].every(function (fb) { return Math.abs(w('"' + fam + '", ' + fb) - w(fb)) < 0.5; }));
+  }
+
   // One entry per element that owns visible text.
   var owners = new Map();
   var walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
@@ -126,7 +157,11 @@
     // files failed to load carries nothing, whatever its range says.
     var failed = famFaces.length && famFaces.every(function (f) { return f.status === 'error'; });
     [[HEB, 0x5D0, 'hebrew'], [ARAB, 0x627, 'arabic'], [CYR, 0x430, 'cyrillic']].forEach(function (s) {
-      if (s[0].test(t) && famFaces.length && (failed || !famFaces.some(function (f) { return rangeCovers(f.range, s[1]); }))) fontIssues.push({ sel: sel(el), family: fam, script: s[2], failed: !!failed });
+      if (!s[0].test(t) || !famFaces.length) return;
+      if (failed || !famFaces.some(function (f) { return rangeCovers(f.range, s[1]); })) fontIssues.push({ sel: sel(el), family: fam, script: s[2], failed: !!failed });
+      // A face that claims every character (no unicode-range: the brand's own files, one-file faces) is drawn: when the
+      // script's letters measure the same as the fallback alone, the face has no glyphs for them.
+      else if (drawnWithoutGlyphs(fam, cs.fontWeight, s[2])) fontIssues.push({ sel: sel(el), family: fam, script: s[2], failed: false });
     });
   });
 
@@ -163,6 +198,6 @@
     overflow: document.documentElement.scrollWidth > innerWidth + 1, scrollWidth: document.documentElement.scrollWidth, innerWidth: innerWidth,
     h1: document.querySelectorAll('h1').length, headings: headings, landmarks: landmarks,
     text: text, contrast: contrast, unmeasured: unmeasured, targets: targets, images: images, fonts: fontIssues, axe: axeOut,
-    perf: { cls: Math.round(styledShifts() * 1000) / 1000, lcp: Math.round(perf.lcp) }, extra: extra,
+    perf: { cls: Math.round(styledShifts() * 1000) / 1000, lcp: Math.round(perf.lcp), moved: movedMost() }, extra: extra,
   });
 })();

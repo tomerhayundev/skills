@@ -77,6 +77,15 @@ export function buildPrompt({ brief = {}, taste = {}, entries = [], dislikes = [
     L(String(taste.notes).trim());
     L('');
   }
+  L('## Type');
+  L('');
+  const fo = taste.fonts || {};
+  // Family names come from the open font catalogue (checked to letters, digits and spaces) or from the user's own words.
+  const chosen = ['heading', 'body'].filter((r) => fo[r]).map((r) => `${r === 'heading' ? 'headings' : 'body text'}: "${fo[r].family}" (${fo[r].license || 'open licence'})`);
+  if (chosen.length) L(`The user chose by sight, set in the site's own words: ${chosen.join('; ')}. Use these in tokens.type.families (fonts.mjs fetches them); a role left open is matched to the chosen one by structure, from the open catalogue, never from the overused list.`);
+  if (fo.brand && fo.brand.name) L(`The brand's own font: "${fo.brand.name}". Licence in the user's words: "${fo.brand.licence || 'not given'}". Ask for the woff2 files and put them in the source folder (source "brand" in tokens.json); without a licence statement that covers the web, ask before using it.`);
+  if (!chosen.length && !(fo.brand && fo.brand.name)) L('No font chosen: choose from the brand, then from what the picked sites use, in the open catalogue, never from the overused list (references/visual-system.md).');
+  L('');
   L('## Pictures');
   L('');
   const im = taste.images || {};

@@ -1,5 +1,6 @@
 import { test, before } from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import path from 'node:path';
 import { SKILL_DIR, readJson } from './lib/cli.mjs';
 import { findChrome } from './lib/chrome.mjs';
@@ -46,4 +47,20 @@ test('a dense page may use up to nine sizes, and the review page is not counted'
   const { fails } = score({ ...m, brief: { modes: { '/dense/': 'operate' } } }, RULES);
   assert.equal(ids(fails, '/dense/').has('TYPE_SIZES'), false);
   assert.equal(ids(fails, '/_review/').has('TYPE_SIZES'), false);
+});
+
+test('a face that claims every character but has no Hebrew glyphs is caught by drawing it', { skip }, () => {
+  const css = "@font-face { font-family: 'Whole Latin'; src: url(/assets/whole-latin.woff2) format('woff2'); }\n"
+    + "@font-face { font-family: 'Whole Hebrew'; src: url(/assets/whole-hebrew.woff2) format('woff2'); }\n"
+    + '.wl { font-family: "Whole Latin", serif; } .wh { font-family: "Whole Hebrew", serif; }\n';
+  const out = makeSite({
+    latin: p('<h1>Latin</h1><p class="wl">שלום לכולם, זה טקסט בעברית.</p>'),
+    hebrew: p('<h1>Hebrew</h1><p class="wh">שלום לכולם, זה טקסט בעברית.</p>'),
+  }, { css });
+  const fonts = path.join(SKILL_DIR, 'assets', 'picker', 'fonts');
+  fs.copyFileSync(path.join(fonts, 'jetbrains-mono-400-normal-latin.woff2'), path.join(out, 'assets', 'whole-latin.woff2'));
+  fs.copyFileSync(path.join(fonts, 'heebo-400-normal-hebrew.woff2'), path.join(out, 'assets', 'whole-hebrew.woff2'));
+  const { fails } = score(measure(out, { widths: [1440] }), RULES);
+  assert.ok(ids(fails, '/latin/').has('FONT_SCRIPT_COVERAGE'), JSON.stringify(fails.filter((f) => f.page === '/latin/')));
+  assert.equal(ids(fails, '/hebrew/').has('FONT_SCRIPT_COVERAGE'), false, JSON.stringify(fails.filter((f) => f.page === '/hebrew/')));
 });

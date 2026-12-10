@@ -1,5 +1,5 @@
 {
-  "reviewed": "2026-11-01",
+  "reviewed": "2026-12-10",
   "about": "The dated registry of AI-slop tells. Each tell names its meter rule and its fill: what to do instead, always as a procedure, never as a named font or colour to switch to, because every published replacement becomes the next wave. Re-review every release; retire a tell when it stops predicting weak pages.",
   "tells": [
     {
@@ -190,7 +190,8 @@
     ]
   },
   "overusedFonts": {
-    "reviewed": "2026-11-01",
+    "reviewed": "2026-12-10",
+    "popularRank": 150,
     "list": [
       "Inter",
       "Roboto",
@@ -220,8 +221,25 @@
       "DM Serif Display",
       "Outfit",
       "Satoshi",
-      "Cabinet Grotesk"
-    ]
+      "Cabinet Grotesk",
+      "Poppins",
+      "Manrope",
+      "Sora",
+      "Urbanist",
+      "General Sans",
+      "JetBrains Mono",
+      "Inter Tight",
+      "Heebo",
+      "Rubik",
+      "Assistant",
+      "Frank Ruhl Libre",
+      "Secular One",
+      "Suez One",
+      "Varela Round",
+      "Alef",
+      "Noto Sans Hebrew"
+    ],
+    "note": "Two tests, either one rules a face out: this dated list, and the Google library's own popularity rank (the 150 most used families set so many sites that they read as the default). Hebrew: the free web catalogue is small, so the same few faces set most Hebrew sites; those defaults are listed too. Reviewed against design-press counts of generated and designer-favoured sites and the font catalogues' own ranks."
   },
   "aiHexes": [
     "#6366f1",

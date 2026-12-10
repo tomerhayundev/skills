@@ -265,3 +265,14 @@ test('the phone menu grows from the header that holds its button, never from now
   assert.match(open, /transition:[^;]*opacity[^;]*transform/);
   assert.match(phone, /@starting-style\s*\{\s*\.nav-open \.site-nav\s*\{[^}]*opacity:\s*0[^}]*transform:/);
 });
+
+test('the first script of the site is preloaded, at most four files, brand files included', async () => {
+  const { fontPreloads } = await import('./build.mjs');
+  const css = ['a-400-normal-hebrew', 'a-400-normal-latin', 'a-700-normal-hebrew', 'b-400-normal-hebrew', 'b-500-normal-hebrew', 'own-700-normal'].map((f) => `src: url(assets/fonts/${f}.woff2)`).join('\n');
+  const he = fontPreloads(css, 'he');
+  assert.equal((he.match(/rel="preload"/g) || []).length, 4);
+  assert.doesNotMatch(he, /latin/);
+  assert.match(he, /<link rel="preload" href="\/assets\/fonts\/a-400-normal-hebrew\.woff2" as="font" type="font\/woff2" crossorigin>/);
+  assert.match(fontPreloads('src: url(assets/fonts/own-700-normal.woff2)', 'en'), /own-700-normal/);
+  assert.equal(fontPreloads('', 'en'), '');
+});

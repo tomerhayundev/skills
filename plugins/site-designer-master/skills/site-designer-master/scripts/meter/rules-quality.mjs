@@ -47,7 +47,8 @@ export function qualityRules(f, { width, t, pass = 'main' }) {
   }
   for (const fi of f.fonts || []) add('FONT_SCRIPT_COVERAGE', fi.failed ? `${fi.family} did not load, so its ${fi.script} text falls back` : `${fi.family} has no ${fi.script} glyphs`, fi.sel);
   if (f.unmeasured) add('CONTRAST_UNMEASURED', `${f.unmeasured} text blocks sit on a picture or gradient: check their contrast by eye`);
-  if (f.perf?.cls > t.CLS) add('CLS', `layout shift ${f.perf.cls} above ${t.CLS}`);
+  const mv = f.perf?.moved;
+  if (f.perf?.cls > t.CLS) add('CLS', `layout shift ${f.perf.cls} above ${t.CLS}${mv ? `; most at ${mv.at}ms: ${mv.sel} moved from y ${mv.from} to ${mv.to}` : ''}`, mv?.sel);
   if (f.perf?.lcp > t.LCP_MS) add('LCP', `largest paint at ${f.perf.lcp}ms (local, indicative)`);
   for (const a of f.axe || []) add('AXE_SERIOUS', `${a.id}: ${a.help}`, a.nodes?.[0]);
   return out;

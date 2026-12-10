@@ -64,7 +64,7 @@ experience (portfolio, launch).
 
 ## 4. Typography
 
-**Families:** 1 or 2 (a third only with a role nothing else can do, typically mono for real code/data). Load only used weights. Every family must cover every script on the page (Hebrew checked by rendering a specimen and detecting fallback).
+**Families:** 1 or 2 (a third only with a role nothing else can do, typically mono for real code/data). Load only used weights. Every family must cover every script on the page (Hebrew checked by rendering a specimen and detecting fallback; the meter also draws each script's letters in every face that claims all characters and fails one that leaves them to the fallback). **Where they come from, in order:** the faces the user chose by sight in the picker's Type tab; the brand's own files with their licence; a face matched by structure to the picks, from the open catalogue, never on the overused list or among its most used.
 
 **Scale:** modular, few steps far apart.
 

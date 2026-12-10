@@ -40,10 +40,12 @@ const pagePath = (rel) => (rel === 'index.html' ? '/' : rel === '404.html' ? '/4
 
 // A page read from files can be painted once before its render-blocking stylesheets arrive, which a served page
 // never shows; the clock below notes the first frame drawn with them, and the probe counts layout shifts from then on.
-const STYLE_CLOCK = "<script>window.__sdmStyles=0;document.addEventListener('load',function(e){var t=e.target;if(t&&t.tagName==='LINK'&&/stylesheet/i.test(t.rel)&&t.closest('head')&&(!t.media||/^(all|screen)$/i.test(t.media)))requestAnimationFrame(function(){requestAnimationFrame(function(){window.__sdmStyles=performance.now()})})},true)</script>";
+const STYLE_CLOCK = "<script>window.__sdmStyles=0;document.addEventListener('load',function(e){var t=e.target;if(t&&t.tagName==='LINK'&&/stylesheet/i.test(t.rel)&&t.closest('head')&&(!t.media||/^(all|screen)$/i.test(t.media)))requestAnimationFrame(function(){requestAnimationFrame(function(){window.__sdmStyles=performance.now()})})},true);document.fonts&&document.fonts.ready.then(function(){requestAnimationFrame(function(){requestAnimationFrame(function(){window.__sdmFonts=performance.now()})})})</script>";
 
+// The accessibility engine is deferred: a blocking script at the end of the page would force a paint before the web
+// fonts arrive, a layout shift that only the meter would cause.
 function inject(html, opts, head = '') {
-  const tags = `<script>window.__SDM_OPTS=${JSON.stringify(opts)};</script>${opts.axe ? `<script src="${pathToFileURL(AXE).href}"></script>` : ''}<script>${PROBE_SLOP}</script><script>${PROBE}</script>`;
+  const tags = `<script>window.__SDM_OPTS=${JSON.stringify(opts)};</script>${opts.axe ? `<script defer src="${pathToFileURL(AXE).href}"></script>` : ''}<script>${PROBE_SLOP}</script><script>${PROBE}</script>`;
   html = html.replace(/<head([^>]*)>/i, `<head$1>${STYLE_CLOCK}${head}`);
   const i = html.lastIndexOf('</body>');
   return i < 0 ? html + tags : html.slice(0, i) + tags + html.slice(i);

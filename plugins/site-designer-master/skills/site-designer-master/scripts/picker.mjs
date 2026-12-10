@@ -18,6 +18,7 @@ import { buildPrompt } from './prompt.mjs';
 import { historyFile } from './history.mjs';
 import { ensurePack } from './pack.mjs';
 import { spawn } from 'node:child_process';
+import { loadCatalogue, candidates, specimen } from './font-catalogue.mjs';
 
 const APP = path.join(SKILL_DIR, 'assets', 'picker');
 const STEPS = ['directions', 'layouts'];
@@ -127,7 +128,8 @@ function cardOf(e) {
 
 // capture: how a link the user adds becomes pictures and a measured design (captureSite; tests pass their own).
 // lookup: how a name becomes addresses (the system resolver; tests pass their own).
-export function registerPicker({ work, brief, libraryDir = path.join(SKILL_DIR, 'assets', 'library'), connected = [], capture = captureSite, lookup }) {
+// fontFetch: how the font catalogue and specimen files are fetched (tests pass their own).
+export function registerPicker({ work, brief, libraryDir = path.join(SKILL_DIR, 'assets', 'library'), connected = [], capture = captureSite, lookup, fontFetch = globalThis.fetch }) {
   work = path.resolve(work);
   libraryDir = path.resolve(libraryDir);
   const lang = brief.lang || 'en';
@@ -137,8 +139,8 @@ export function registerPicker({ work, brief, libraryDir = path.join(SKILL_DIR, 
   const dislikeData = readJson(path.join(APP, 'dislikes.json'));
   const imageTools = detectImageTools(process.env, connected);
   // The AI tells start as avoided; the user can allow any of them.
-  const readState = () => (fs.existsSync(stateFile) ? readJson(stateFile) : { brief, picks: [], dials: { density: 3, loudness: 3, motion: 1 }, hates: [], avoid: dislikeData.dislikes.filter((d) => d.ai).map((d) => d.id), notes: '', images: { own: false, ownFolder: '', free: true, generate: [], other: '' }, answers: {} });
-  instances.set(work, { work, brief, libraryDir, entries, readState, stateFile, lang, strings: allStrings[lang.slice(0, 2)] || allStrings.en, dislikeData, imageTools });
+  const readState = () => (fs.existsSync(stateFile) ? readJson(stateFile) : { brief, picks: [], dials: { density: 3, loudness: 3, motion: 1 }, hates: [], avoid: dislikeData.dislikes.filter((d) => d.ai).map((d) => d.id), notes: '', images: { own: false, ownFolder: '', free: true, generate: [], other: '' }, answers: {}, fonts: {} });
+  instances.set(work, { work, brief, libraryDir, entries, readState, stateFile, lang, strings: allStrings[lang.slice(0, 2)] || allStrings.en, dislikeData, imageTools, fontFetch, fonts: null });
 
   handlers['GET /_picker'] = async (req, res, ctx) => {
     const me = instances.get(path.resolve(ctx.root));
@@ -173,6 +175,23 @@ export function registerPicker({ work, brief, libraryDir = path.join(SKILL_DIR, 
       return send(res, 200, { ...r, items: r.items.map(cardOf) });
     }
     if (p === '/_picker/api/own') return send(res, 200, { items: readOwn(me.work).map(ownCard) });
+    // Fonts: open families that cover the site's scripts, without the overused ones; each shown in its own face.
+    if (p === '/_picker/api/fonts') {
+      me.fonts = me.fonts || (process.env.SITE_OFFLINE ? null : await loadCatalogue(me.work, { fetch: me.fontFetch }));
+      if (!me.fonts) return send(res, 200, { available: false, items: [], total: 0 });
+      const q = ctx.url.searchParams;
+      const role = q.get('role') === 'body' ? 'body' : 'heading';
+      const all = candidates(me.fonts, { lang: me.lang, role, category: q.get('category') || '', q: q.get('q') || '', brandFonts: me.brief.brandFonts || [] });
+      const offset = Math.max(0, Number(q.get('offset') || 0));
+      const items = all.slice(offset, offset + 24).map((f) => ({ id: f.id, family: f.family, category: f.category, license: f.license, weights: f.weights, added: f.added, specimen: f.specimen }));
+      return send(res, 200, { available: true, items, total: all.length });
+    }
+    const ff = /^\/_picker\/fontfile\/([a-z0-9-]{1,80})\/([a-z-]{1,24})\/(\d{3})\.woff2$/.exec(p);
+    if (ff) {
+      me.fonts = me.fonts || (process.env.SITE_OFFLINE ? null : await loadCatalogue(me.work, { fetch: me.fontFetch }));
+      const buf = me.fonts && (await specimen(me.work, me.fonts, { id: ff[1], subset: ff[2], weight: Number(ff[3]) }, { fetch: me.fontFetch }));
+      return buf ? send(res, 200, buf, TYPES['.woff2']) : send(res, 404, { error: 'not found' });
+    }
     const cmp = /^\/_picker\/compare\/(directions|layouts)\/?$/.exec(p);
     if (cmp) return send(res, 200, comparePage(me, cmp[1]), TYPES['.html']);
     return send(res, 404, { error: 'not found' });
@@ -216,7 +235,7 @@ export function registerPicker({ work, brief, libraryDir = path.join(SKILL_DIR, 
       // overwriting what another tab saved.
       const current = me.readState();
       if ((body.rev || 0) !== (current.rev || 0)) return send(res, 409, { error: 'stale', state: current });
-      const keep = { brief: body.brief || me.brief, picks: body.picks || [], dials: body.dials || {}, hates: body.hates || [], avoid: body.avoid || [], notes: String(body.notes || '').slice(0, 4000), images: body.images || {}, answers: body.answers || {}, rev: (current.rev || 0) + 1 };
+      const keep = { brief: body.brief || me.brief, picks: body.picks || [], dials: body.dials || {}, hates: body.hates || [], avoid: body.avoid || [], notes: String(body.notes || '').slice(0, 4000), images: body.images || {}, answers: body.answers || {}, fonts: cleanFonts(body.fonts), rev: (current.rev || 0) + 1 };
       await fsp.mkdir(me.work, { recursive: true });
       await fsp.writeFile(me.stateFile, `${JSON.stringify(keep, null, 2)}\n`);
       return send(res, 200, { ok: true, rev: keep.rev });
@@ -245,6 +264,19 @@ export function registerPicker({ work, brief, libraryDir = path.join(SKILL_DIR, 
     }
     return send(res, 404, { error: 'not found' });
   };
+}
+
+// The fonts the user chose by sight: a catalogue id and name per role, and the brand's own font in their words.
+const FONT_ROLES = ['heading', 'body'];
+export function cleanFonts(f) {
+  const out = {};
+  for (const r of FONT_ROLES) {
+    const x = f && f[r];
+    if (x && /^[a-z0-9-]{1,80}$/.test(x.id || '') && /^[\p{L}\p{N} .'-]{1,80}$/u.test(x.family || '')) out[r] = { id: x.id, family: x.family, category: String(x.category || '').slice(0, 20), license: String(x.license || '').slice(0, 40) };
+  }
+  const b = f && f.brand;
+  if (b && (String(b.name || '').trim() || String(b.licence || '').trim())) out.brand = { name: String(b.name || '').slice(0, 80), licence: String(b.licence || '').slice(0, 400) };
+  return out;
 }
 
 function comparePage(me, step) {

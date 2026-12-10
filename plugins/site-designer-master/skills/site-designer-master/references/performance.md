@@ -18,6 +18,6 @@ Speed is part of the experience. The meter measures layout shift (CLS fails abov
 | Every image, video and embed has `width` and `height` or an `aspect-ratio`. | meter rule IMG_DIMENSIONS |
 | Everything below the first screen loads lazily. | |
 | Every image actually loads. | meter rule IMG_BROKEN |
-| Fonts use `font-display: swap`; the face used above the fold is preloaded. | fonts.mjs writes the swap |
+| Fonts use `font-display: swap`; the faces of the site's first script are preloaded (at most four files), so text is drawn once and not rewrapped when the font lands. | fonts.mjs writes the swap; build.mjs writes the preloads; meter rule CLS names what moved |
 | A background video is muted, short, has a poster, pauses with reduced motion and does not autoplay on a phone. | |
 | Budgets by weight: hero image at most 250 KB at 1440 wide, other images at most 150 KB, all images on first load at most 1.5 MB. | |

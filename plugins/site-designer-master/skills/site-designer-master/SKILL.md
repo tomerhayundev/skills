@@ -5,7 +5,7 @@ description: Use when someone asks to design, build, make or redesign a website,
 
 # Site designer master
 
-This is version 0.6.0 of the skill.
+This is version 0.7.0 of the skill.
 
 You design a complete website and hand over a **real, working local site**: every page built, real links
 between pages, forms and states that work, checked in a real browser. The whole package, not only the look:
@@ -50,7 +50,7 @@ node ${CLAUDE_SKILL_DIR}/scripts/picker.mjs --work=<work> --brief=<work>/brief.j
 Pass `--connected=image` when this session can call an image-generation tool (the script cannot see your tools).
 
 Give the user the address it prints. They mark site inspirations (and may add their own: a link to a site
-they like, captured and measured on this machine, or a picture of one), sections, motion (with a Depth group of 3D scenes) and icons, set the feel,
+they like, captured and measured on this machine, or a picture of one), sections, motion (with a Depth group of 3D scenes) and icons, choose fonts by sight (set in their own words, the overused ones left out; or name a font they bought), set the feel,
 choose what they do not want (the AI tells start as avoided), say where pictures come from (their own, free,
 or a generator they turned on) and add free notes; on a redesign they choose "keep my pages and words" or
 "rethink structure and copy". A user who only presses Done gets the recommendation. When it exits, read `<work>/taste.json` and

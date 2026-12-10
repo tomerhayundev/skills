@@ -5,6 +5,7 @@
 // (override the site kit), assets/** (copied), site.css and fonts.css when present.
 // Every root link must reach a built page or file, or the build fails. Root links are written relative,
 // so the site also opens from disk; the 404 page keeps root links because the server sends it for any path.
+import { scriptsForLang } from './fonts.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import { SKILL_DIR, parseArgs, isMain, readJson } from './lib/cli.mjs';
@@ -90,6 +91,15 @@ function clearOut(outDir, errors) {
   return true;
 }
 
+// The faces a first screen needs arrive with the page: the files of the site's first script (and brand files, which
+// carry every script), at most four, preloaded so text is not drawn in a fallback and then rewrapped.
+export function fontPreloads(css, lang) {
+  const script = scriptsForLang(lang)[0];
+  const files = [...css.matchAll(/url\(([^)]+\.woff2)\)/g)].map((m) => m[1].replace(/^['"]|['"]$/g, ''))
+    .filter((f) => !/-(latin|latin-ext|hebrew|arabic|cyrillic|cyrillic-ext|greek|greek-ext)\.woff2$/.test(f) || f.endsWith(`-${script}.woff2`));
+  return [...new Set(files)].slice(0, 4).map((f) => `<link rel="preload" href="/${f.replace(/^\//, '')}" as="font" type="font/woff2" crossorigin>\n`).join('');
+}
+
 export function buildSite(srcDir, outDir, opts = {}) {
   const errors = [];
   const site = readJson(path.join(srcDir, 'site.json'));
@@ -122,7 +132,7 @@ export function buildSite(srcDir, outDir, opts = {}) {
     // Page data: src/data.json, with --data values on top (the worst-case build swaps them in). Values are inserted as written.
     lang: site.lang, dir: site.dir, name: esc(site.name), t, year: new Date().getFullYear(),
     data: { ...(fs.existsSync(path.join(srcDir, 'data.json')) ? readJson(path.join(srcDir, 'data.json')) : {}), ...(opts.data || {}) },
-    fontsLink: fs.existsSync(path.join(srcDir, 'fonts.css')) ? '<link rel="stylesheet" href="/fonts.css">\n' : '',
+    fontsLink: fs.existsSync(path.join(srcDir, 'fonts.css')) ? `${fontPreloads(fs.readFileSync(path.join(srcDir, 'fonts.css'), 'utf8'), site.lang)}<link rel="stylesheet" href="/fonts.css">\n` : '',
     siteCssLink: fs.existsSync(path.join(srcDir, 'site.css')) ? '<link rel="stylesheet" href="/site.css">' : '',
     navPlain: navHtml(site.pages, null, false),
   };

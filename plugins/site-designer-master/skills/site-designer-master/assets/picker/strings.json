@@ -8,6 +8,7 @@
       "sections": "Sections",
       "motion": "Motion",
       "icons": "Icons",
+      "type": "Type",
       "dials": "Feel, dislikes, notes",
       "done": "Build my site"
     },
@@ -344,7 +345,8 @@
       "motion": "How things move on the page. Every demo plays on its own; tap the ones you like.",
       "icons": "Sets of small pictures used beside words and in buttons. Tap the ones you like.",
       "dials": "Move the sliders and watch the sketch, mark what you do not want, and add anything else.",
-      "done": "Check the two lines about your site, then build. Everything can change later."
+      "done": "Check the two lines about your site, then build. Everything can change later.",
+      "type": "Every free font that can set your site, in your own words. Fonts that every other site already uses are left out."
     },
     "summary": {
       "picks": "Picks",
@@ -364,7 +366,8 @@
     "leads": {
       "sites": "Pick the sites you like. Your site is built from them.",
       "dials": "How it should feel",
-      "done": "Ready when you are"
+      "done": "Ready when you are",
+      "type": "Choose your fonts by sight"
     },
     "bigger": "See it bigger",
     "nextTitle": "What happens next",
@@ -408,6 +411,37 @@
       "yours": "Yours",
       "linkLine": "A site you brought",
       "pictureLine": "A picture you brought"
+    },
+    "typeStep": {
+      "roleLegend": "Choosing the font for",
+      "heading": "Headings",
+      "body": "Body text",
+      "sample": "Your words in each font",
+      "category": "Kind",
+      "all": "All kinds",
+      "categories": {
+        "serif": "Serif",
+        "sans-serif": "Sans",
+        "display": "Display",
+        "handwriting": "Handwriting",
+        "monospace": "Monospaced"
+      },
+      "search": "Font name",
+      "chosenHeading": "Headings: {name}",
+      "chosenBody": "Body text: {name}",
+      "nothingChosen": "No font chosen yet: tap one below. If you leave it, a font is chosen for you from the same free set.",
+      "use": "Use for {role}",
+      "using": "Chosen for {role}",
+      "clear": "Clear",
+      "count": "{shown} of {total} fonts",
+      "chosenNotice": "{name} is now the {role} font.",
+      "clearedNotice": "The {role} font is cleared.",
+      "offline": "The free font list could not be reached. Your fonts will be chosen when the site is built; you can still name your own font below.",
+      "fewHebrew": "Free Hebrew fonts are few, and the most used ones are left out. A Hebrew font bought from a type foundry lifts a site the most: if you have one, or want one, name it below.",
+      "brandTitle": "Your own font",
+      "brandHint": "A font your brand already uses or that you bought. Only with a licence that covers websites.",
+      "brandName": "Font name",
+      "brandLicence": "Where it is from and what the licence covers"
     }
   },
   "he": {
@@ -419,6 +453,7 @@
       "sections": "חלקי עמוד",
       "motion": "תנועה",
       "icons": "אייקונים",
+      "type": "טיפוגרפיה",
       "dials": "תחושה, מה לא, הערות",
       "done": "לבנות את האתר"
     },
@@ -755,7 +790,8 @@
       "motion": "איך דברים זזים בעמוד. כל הדגמה מתנגנת לבד; הקישו על אלה שאהבתם.",
       "icons": "סטים של ציורים קטנים שמופיעים ליד מילים ובכפתורים. הקישו על אלה שאהבתם.",
       "dials": "הזיזו את המחוונים וראו את הסקיצה, סמנו מה אתם לא רוצים, והוסיפו כל דבר נוסף.",
-      "done": "בדקו את שתי השורות על האתר, ואז בונים. אפשר לשנות הכול אחר כך."
+      "done": "בדקו את שתי השורות על האתר, ואז בונים. אפשר לשנות הכול אחר כך.",
+      "type": "כל פונט חינמי שיכול לשמש את האתר, עם המילים שלכם. פונטים שכל אתר אחר כבר משתמש בהם הוצאו מהרשימה."
     },
     "summary": {
       "picks": "בחירות",
@@ -775,7 +811,8 @@
     "leads": {
       "sites": "בחרו את האתרים שאתם אוהבים. האתר שלכם ייבנה מהם.",
       "dials": "איך זה צריך להרגיש",
-      "done": "מוכן כשאתם מוכנים"
+      "done": "מוכן כשאתם מוכנים",
+      "type": "בוחרים פונט במבט"
     },
     "bigger": "להגדלה",
     "nextTitle": "מה קורה עכשיו",
@@ -805,6 +842,37 @@
       "yours": "שלכם",
       "linkLine": "אתר שהבאתם",
       "pictureLine": "תמונה שהבאתם"
+    },
+    "typeStep": {
+      "roleLegend": "בוחרים פונט עבור",
+      "heading": "כותרות",
+      "body": "טקסט רץ",
+      "sample": "המילים שלכם בכל פונט",
+      "category": "סוג",
+      "all": "כל הסוגים",
+      "categories": {
+        "serif": "סריף",
+        "sans-serif": "סנס",
+        "display": "תצוגה",
+        "handwriting": "כתב יד",
+        "monospace": "רוחב קבוע"
+      },
+      "search": "שם פונט",
+      "chosenHeading": "כותרות: {name}",
+      "chosenBody": "טקסט רץ: {name}",
+      "nothingChosen": "עוד לא נבחר פונט: הקישו על אחד למטה. אם תשאירו את זה, ייבחר פונט מאותה רשימה חינמית.",
+      "use": "לבחור עבור {role}",
+      "using": "נבחר עבור {role}",
+      "clear": "ניקוי",
+      "count": "{shown} מתוך {total} פונטים",
+      "chosenNotice": "{name} נבחר עבור {role}.",
+      "clearedNotice": "הבחירה עבור {role} נוקתה.",
+      "offline": "לא הצלחנו להגיע לרשימת הפונטים החינמיים. הפונטים ייבחרו כשהאתר ייבנה; אפשר עדיין לכתוב למטה פונט משלכם.",
+      "fewHebrew": "פונטים עבריים חינמיים הם מעטים, והנפוצים ביותר הוצאו מהרשימה. פונט עברי שנקנה מבית טיפוגרפיה משדרג אתר יותר מכל דבר אחר: אם יש לכם אחד, או שתרצו לקנות, כתבו אותו למטה.",
+      "brandTitle": "פונט משלכם",
+      "brandHint": "פונט שהמותג כבר משתמש בו או שקניתם. רק עם רישיון שמכסה אתרים.",
+      "brandName": "שם הפונט",
+      "brandLicence": "מאיפה הוא ומה הרישיון מכסה"
     }
   }
 }

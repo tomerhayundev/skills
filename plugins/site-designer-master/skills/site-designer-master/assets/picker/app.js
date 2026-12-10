@@ -62,12 +62,12 @@
           saveProblem(false);
           if (res.status === 200) state.rev = res.j.rev;
           // Another tab saved first: take its state and redraw, rather than overwrite it.
-          if (res.status === 409) { var s = res.j.state; ['picks', 'dials', 'hates', 'avoid', 'notes', 'images', 'answers', 'rev'].forEach(function (k) { state[k] = s[k]; }); drawTray(); go(view.tab); }
+          if (res.status === 409) { var s = res.j.state; ['picks', 'dials', 'hates', 'avoid', 'notes', 'images', 'answers', 'fonts', 'rev'].forEach(function (k) { state[k] = s[k]; }); drawTray(); go(view.tab); }
         })
         .catch(function () { saveProblem(true); });
     }, 250);
   }
-  function payload() { return { brief: state.brief, picks: state.picks, dials: state.dials, hates: state.hates, avoid: state.avoid, notes: state.notes, images: state.images, answers: state.answers, rev: state.rev || 0 }; }
+  function payload() { return { brief: state.brief, picks: state.picks, dials: state.dials, hates: state.hates, avoid: state.avoid, notes: state.notes, images: state.images, answers: state.answers, fonts: state.fonts || {}, rev: state.rev || 0 }; }
   var picked = function (id) { return state.picks.filter(function (p) { return p.id === id; })[0]; };
   function nextTab(tab) { var t = tabs(); var i = t.indexOf(tab); return i >= 0 && i < t.length - 1 ? t[i + 1] : 'done'; }
   function togglePick(item) {
@@ -85,7 +85,7 @@
 
   function tabs() {
     // A shelf with no pictured entries gets no tab: an empty gallery helps nobody.
-    return GALLERY.filter(function (g) { return (state.counts || {})[g]; }).concat(['dials']);
+    return GALLERY.filter(function (g) { return (state.counts || {})[g]; }).concat(['type', 'dials']);
   }
   function drawTabs() {
     var ol = $('tabs'); ol.textContent = '';
@@ -141,6 +141,7 @@
     var panel = $('panel'); panel.textContent = '';
     if (GALLERY.indexOf(tab) >= 0) { view.shelf = tab; view.offset = 0; view.items = []; view.filters = {}; view.q = ''; drawGallery(panel); load(); }
     else if (tab === 'dials') drawDials(panel);
+    else if (tab === 'type') drawType(panel);
     else drawDone(panel);
     if (tab !== 'done') panel.appendChild(nextRow(tab));
     if (!first) $('main').focus({ preventScroll: true });
@@ -424,6 +425,126 @@
     lines.textContent = '';
     for (var k = 0; k < d; k++) lines.appendChild(el('div', { class: 'sk-line' }));
   }
+  // Fonts by sight: each card sets the user's own words in its face, loaded only when the card comes into view.
+  var type = { role: 'heading', category: '', q: '', offset: 0, items: [], total: 0, sample: null, seen: {} };
+  function sampleWords() {
+    if (type.sample !== null) return type.sample;
+    var b = (state.brief.business || '').split(/[.\n]/)[0].trim();
+    return b.slice(0, 60) || state.brandName || '';
+  }
+  function drawType(panel) {
+    var T = S.typeStep;
+    state.fonts = state.fonts || {};
+    panel.appendChild(el('div', { id: 'type-chosen', class: 'type-chosen', role: 'status' }));
+    if (/^he/.test(state.lang)) panel.appendChild(el('p', { class: 'muted type-note', text: T.fewHebrew }));
+    var roles = el('fieldset', { class: 'choice type-roles' }, [el('legend', { text: T.roleLegend })]);
+    ['heading', 'body'].forEach(function (r) {
+      var input = el('input', { type: 'radio', name: 'type-role', id: 'type-role-' + r, value: r, checked: type.role === r, on: { change: function () { type.role = r; reloadType(); } } });
+      roles.appendChild(el('div', { class: 'radio' }, [input, el('label', { for: 'type-role-' + r, text: T[r] })]));
+    });
+    var words = el('input', { id: 'type-sample', dir: 'auto', value: sampleWords(), on: { input: function () { type.sample = words.value; drawTypeSamples(); } } });
+    var cat = el('select', { id: 'type-category', on: { change: function () { type.category = cat.value; reloadType(); } } });
+    cat.appendChild(el('option', { value: '', text: T.all }));
+    Object.keys(T.categories).forEach(function (k) { cat.appendChild(el('option', { value: k, text: T.categories[k], selected: type.category === k })); });
+    var q = el('input', { id: 'type-q', type: 'search', value: type.q, dir: 'ltr', on: { input: function () { type.q = q.value; reloadType(); } } });
+    panel.appendChild(roles);
+    panel.appendChild(el('div', { class: 'toolbar type-toolbar' }, [
+      el('div', { class: 'field type-words' }, [el('label', { for: 'type-sample', text: T.sample }), words]),
+      el('div', { class: 'field' }, [el('label', { for: 'type-category', text: T.category }), cat]),
+      el('div', { class: 'field' }, [el('label', { for: 'type-q', text: T.search }), q]),
+    ]));
+    panel.appendChild(el('p', { id: 'type-offline', class: 'empty', hidden: true, text: T.offline }));
+    panel.appendChild(el('ul', { id: 'type-cards', class: 'type-cards' }));
+    panel.appendChild(el('div', { class: 'more' }, [el('p', { id: 'type-count', class: 'mono muted', role: 'status' }), el('button', { id: 'type-more', type: 'button', text: S.loadMore, on: { click: function () { type.offset += 24; loadType(); } } })]));
+    var brand = state.fonts.brand || {};
+    var name = el('input', { id: 'brand-font', dir: 'auto', value: brand.name || '', on: { input: function () { setBrand('name', name.value); } } });
+    var lic = el('textarea', { id: 'brand-licence', dir: 'auto', rows: 2, on: { input: function () { setBrand('licence', lic.value); } } });
+    lic.value = brand.licence || '';
+    panel.appendChild(el('section', { class: 'own type-brand', 'aria-labelledby': 'brand-title' }, [
+      el('h2', { id: 'brand-title', class: 'own-title', text: T.brandTitle }),
+      el('p', { class: 'muted own-hint', text: T.brandHint }),
+      el('div', { class: 'field' }, [el('label', { for: 'brand-font', text: T.brandName }), name]),
+      el('div', { class: 'field' }, [el('label', { for: 'brand-licence', text: T.brandLicence }), lic]),
+    ]));
+    drawTypeChosen();
+    reloadType(true);
+  }
+  function setBrand(k, v) { state.fonts.brand = state.fonts.brand || {}; state.fonts.brand[k] = v; save(); }
+  function drawTypeChosen() {
+    var box = $('type-chosen'); if (!box) return;
+    var T = S.typeStep; box.textContent = '';
+    var any = false;
+    ['heading', 'body'].forEach(function (r) {
+      var f = state.fonts[r]; if (!f) return;
+      any = true;
+      box.appendChild(el('p', { class: 'type-pick' }, [
+        el('span', { text: fmt(T[r === 'heading' ? 'chosenHeading' : 'chosenBody'], { name: f.family }) + ' ' }),
+        el('button', { type: 'button', class: 'link', 'aria-label': T.clear + ': ' + T[r], text: T.clear, on: { click: function () { chooseFont(r, null); } } }),
+      ]));
+    });
+    if (!any) box.appendChild(el('p', { class: 'muted', text: T.nothingChosen }));
+  }
+  function chooseFont(role, item) {
+    var T = S.typeStep;
+    var before = state.fonts[role] || null;
+    var undo = function () { if (before) state.fonts[role] = before; else delete state.fonts[role]; save(); drawTypeChosen(); drawTypeSamples(); };
+    if (item) { state.fonts[role] = { id: item.id, family: item.family, category: item.category, license: item.license }; notice(fmt(T.chosenNotice, { name: item.family, role: T[role] }), undo); }
+    else { delete state.fonts[role]; notice(fmt(T.clearedNotice, { role: T[role] }), undo); }
+    save(); drawTypeChosen(); drawTypeSamples();
+  }
+  var typeTimer = null;
+  function reloadType(now) { clearTimeout(typeTimer); typeTimer = setTimeout(function () { type.offset = 0; type.items = []; loadType(); }, now ? 0 : 200); }
+  function loadType() {
+    var p = new URLSearchParams({ role: type.role, category: type.category, q: type.q, offset: type.offset });
+    fetch('/_picker/api/fonts?' + p).then(function (r) { return r.json(); }).then(function (r) {
+      $('type-offline').hidden = r.available !== false;
+      type.items = type.offset ? type.items.concat(r.items) : r.items;
+      type.total = r.total;
+      drawTypeCards();
+    }).catch(function () { saveProblem(true); });
+  }
+  var typeSeen = typeof IntersectionObserver === 'function' ? new IntersectionObserver(function (es) {
+    es.forEach(function (e) { if (e.isIntersecting) { typeSeen.unobserve(e.target); loadFace(e.target); } });
+  }, { rootMargin: '200px' }) : null;
+  function faceName(item) { return 'sdm-' + item.id + '-' + item.specimen.weight; }
+  function loadFace(li) {
+    var item = li.__item; var name = faceName(item);
+    if (type.seen[name]) return;
+    type.seen[name] = true;
+    var face = new FontFace(name, 'url(/_picker/fontfile/' + item.id + '/' + item.specimen.subset + '/' + item.specimen.weight + '.woff2)', { weight: String(item.specimen.weight) });
+    face.load().then(function (f) { document.fonts.add(f); li.classList.add('is-loaded'); }).catch(function () { li.classList.add('is-broken'); });
+  }
+  function drawTypeCards() {
+    var ul = $('type-cards'); if (!ul) return;
+    var T = S.typeStep;
+    ul.textContent = '';
+    type.items.forEach(function (item) {
+      var on = state.fonts[type.role] && state.fonts[type.role].id === item.id;
+      var sample = el('span', { class: 'type-sample type-' + type.role, dir: 'auto', style: 'font-family:"' + faceName(item) + '", system-ui; font-weight:' + item.specimen.weight });
+      var b = el('button', { type: 'button', class: 'type-card', 'aria-pressed': String(on), on: { click: function () { chooseFont(type.role, on ? null : item); } } }, [
+        el('span', { class: 'type-name mono', dir: 'ltr', text: item.family + ' · ' + (T.categories[item.category] || item.category) + ' · ' + item.license }),
+        sample,
+        el('span', { class: 'type-state', text: fmt(on ? T.using : T.use, { role: T[type.role] }) }),
+      ]);
+      var li = el('li', {}, [b]);
+      li.__item = item;
+      ul.appendChild(li);
+      if (typeSeen) typeSeen.observe(li); else loadFace(li);
+    });
+    drawTypeSamples();
+    $('type-count').textContent = fmt(T.count, { shown: type.items.length, total: type.total });
+    $('type-more').hidden = type.items.length >= type.total;
+  }
+  function drawTypeSamples() {
+    var words = sampleWords() || S.typeStep[type.role];
+    [].forEach.call(document.querySelectorAll('#type-cards .type-sample'), function (s) { s.textContent = words; });
+    [].forEach.call(document.querySelectorAll('#type-cards li'), function (li) {
+      var on = state.fonts[type.role] && state.fonts[type.role].id === li.__item.id;
+      var btn = li.querySelector('.type-card'); btn.setAttribute('aria-pressed', String(on));
+      li.querySelector('.type-state').textContent = fmt(on ? S.typeStep.using : S.typeStep.use, { role: S.typeStep[type.role] });
+    });
+  }
+
   function drawDials(panel) {
     panel.appendChild(el('h2', { text: S.feelTitle }));
     panel.appendChild(el('p', { class: 'muted', text: S.feelHint }));

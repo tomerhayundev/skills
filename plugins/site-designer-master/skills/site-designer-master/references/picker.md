@@ -37,6 +37,16 @@ like and what they like about each, and go on with their words as the picks.
    motion); every demo plays on its own in a loop, so they can be compared side by side (with reduced motion
    asked for, only its end state shows).
 5. **Icons**: icon sets, each shown as the same 12 glyphs.
+5a. **Type**: fonts chosen by sight. Every open-licence family in the open font catalogue (the Google library and
+   open faces published elsewhere, `scripts/font-catalogue.mjs`) that covers the site's language, newest first,
+   each card set in the user's own words (the business line from the brief, editable) in that face, loaded only
+   when the card comes into view and cached in `<work>/.font-cache/`. The user marks one for headings and one for
+   body text (body needs a text face with a regular and a bold). Left out: the dated overused list, the most used
+   families of the Google library by its own popularity rank (`overusedFonts.popularRank` in the slop catalogue:
+   so used they read as the default), effect cuts of another family, faces made for another script, and code faces
+   unless asked for. On a Hebrew site a line says plainly that free Hebrew faces are few and that a font bought from
+   a type foundry lifts a site most. Below, the user can name **their own font** (one the brand uses or that they
+   bought) with what its licence covers. Offline, the tab says so and the font is chosen at build time.
 6. **Feel, dislikes, notes**:
    - three sliders (airy to dense, quiet to loud, still to lively) beside an abstract sketch that changes as
      they move, so a layperson sees the effect;

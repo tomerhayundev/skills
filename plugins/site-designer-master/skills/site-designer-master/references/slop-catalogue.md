@@ -25,7 +25,7 @@ a meter rule, a status (banned fails the page, warned must be defended) and a **
 | ICON_TILE_ROW | three icon tiles each over a heading | the thing itself (a photo, a real screen, a number from the brief) or a strong two-column list; vary sizes by importance |
 | EYEBROW | a small tracked label over a heading | the heading says it; categories go in navigation or breadcrumbs |
 | CENTRED_SHARE | most text centred | a shared start edge; centre one short moment at most |
-| OVERUSED_FONT | a face from the dated overused list | choose from the brand and the picks: what the picked sites use, a family with that structure covering every script, not on the list |
+| OVERUSED_FONT | a face from the dated overused list (Latin and Hebrew) | the faces the user chose by sight in the picker's Type tab; else the brand; else what the picked sites use, matched by structure in the open catalogue, covering every script, not on the list and not among the library's most used (`popularRank`) |
 | MIXED_FONT_HEADLINE | one word of a headline in another face or italic | one voice; emphasis from the words or a line break |
 | BANNED_COPY | stock phrases, English and Hebrew | the business's own nouns and one concrete fact |
 | PRIMARY_PER_VIEW | two filled buttons in one section | one filled button; the other becomes a text link |
