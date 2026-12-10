@@ -100,7 +100,20 @@ window.__SDM_EXTRA = async function (h) {
   }
   [].forEach.call(clone.querySelectorAll('script,style,noscript,template,[hidden],[aria-hidden=true],a[href^="tel:"],a[href^="mailto:"]'), function (n) { n.remove(); });
   [].forEach.call(clone.querySelectorAll('footer p, footer small, footer div'), function (n) { if (/©|&copy;|copyright/i.test(n.textContent)) n.remove(); });
+  // Rendered gaps off the 4 px scale: padding, block margins and gaps as the browser computed them. Inline margins
+  // are left out (auto centring resolves to any number); 0-2 px (hairlines, focus offsets, browser control insets) pass.
+  var offScale = [];
+  all.forEach(function (el) {
+    if (el.closest('[data-scene],svg,[aria-hidden=true]') || !h.visible(el)) return;
+    var cs = getComputedStyle(el), props = ['paddingTop', 'paddingRight', 'paddingBottom', 'paddingLeft', 'marginTop', 'marginBottom', 'rowGap', 'columnGap'];
+    if (!/grid|flex/.test(cs.display)) props = props.slice(0, 6);
+    props.forEach(function (p) {
+      var v = px(cs[p]), rest = Math.abs(v) % 4;
+      if (Math.abs(v) > 2.5 && rest > 0.5 && rest < 3.5) offScale.push({ sel: h.sel(el), prop: p, value: Math.round(v * 100) / 100 });
+    });
+  });
   return withBase({
+    offScale: offScale,
     gradText: gradText, gradients: gradients, shadows: shadows, nestedCards: cards, iconTiles: tiles, eyebrows: eyebrows, filled: filled,
     buttons: buttons, mixedHeadlines: mixed, colors: Object.keys(colors),
     // The quoted words only: the attribution (footer, cite, caption) is not part of the quote.

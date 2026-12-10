@@ -30,6 +30,7 @@ test('the floors carry the technical-system numbers', () => {
     CENTRED_SHARE_WARN: 0.72, SPACE_BASE_PX: 4,
     TRACKING_MIN_EM: -0.04, TRACKING_BODY_MAX_EM: 0.05,
     LCP_MS: 2500, CLS: 0.1, MAX_FAMILIES: 2, DISPLAY_MAX_PX: 96,
+    TYPE_SIZES_MAX: 6, TYPE_SIZES_MAX_DENSE: 9, TYPE_WEIGHTS_MAX: 3,
     Z_SCALE: [0, 10, 100, 200, 300, 400, 500],
   });
 });

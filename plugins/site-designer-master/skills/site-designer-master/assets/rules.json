@@ -37,7 +37,10 @@
       400,
       500
     ],
-    "DISPLAY_MAX_PX": 96
+    "DISPLAY_MAX_PX": 96,
+    "TYPE_SIZES_MAX": 6,
+    "TYPE_SIZES_MAX_DENSE": 9,
+    "TYPE_WEIGHTS_MAX": 3
   },
   "rules": {
     "H_OVERFLOW": {
@@ -382,6 +385,27 @@
       "severity": "fail",
       "since": "2026-11-06",
       "source": "a11y.md; three-d.md"
+    },
+    "TYPE_SIZES": {
+      "area": "typography",
+      "category": "quality",
+      "severity": "fail",
+      "since": "2026-12-10",
+      "source": "visual-system 4 and 3; video study ui-levels 2026-12-10"
+    },
+    "TYPE_WEIGHTS": {
+      "area": "typography",
+      "category": "quality",
+      "severity": "fail",
+      "since": "2026-12-10",
+      "source": "visual-system 4 and 3; video study ui-levels 2026-12-10"
+    },
+    "OFF_SCALE": {
+      "area": "layout",
+      "category": "quality",
+      "severity": "fail",
+      "since": "2026-12-10",
+      "source": "visual-system 4 and 3; video study ui-levels 2026-12-10"
     }
   }
 }

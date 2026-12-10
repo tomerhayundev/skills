@@ -10,6 +10,8 @@ h2 { font-size: var(--step-h2); margin-block-start: var(--space-8, 40px); }
 h3 { font-size: var(--step-h3); margin-block-start: var(--space-6, 24px); }
 p, li { text-wrap: pretty; max-inline-size: 70ch; }
 p { margin-block: 0 var(--space-4, 16px); }
+/* Browser defaults are 1em, which is off the 4 px scale at most body sizes. */
+ul, ol, dl, blockquote, figure, pre { margin-block: 0 var(--space-4, 16px); }
 img, svg, video { max-inline-size: 100%; block-size: auto; display: block; }
 a { color: inherit; text-decoration-thickness: 1px; text-underline-offset: 0.18em; }
 :focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
@@ -35,7 +37,7 @@ main:focus { outline: none; }
   .nav-open .site-nav ul { flex-direction: column; }
 }
 
-main > section { padding-block: calc(clamp(48px, 8vw, 128px) * var(--density, 1)); }
+main > section { padding-block: calc(clamp(48px, 8vw, 128px) * var(--density, 1)); padding-block: round(down, calc(clamp(48px, 8vw, 128px) * var(--density, 1)), 4px); }
 .site-footer { border-block-start: 1px solid var(--color-border); padding-block: var(--space-8, 40px); }
 
 /* Every control is a real target: at least 44px tall, even before the site styles it. A link standing alone

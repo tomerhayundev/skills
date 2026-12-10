@@ -22,8 +22,8 @@ experience (portfolio, launch).
 | Item | Rule |
 |---|---|
 | Root | `html { font-size: 100% }` (16 px, respects the user's setting). Sizes in `rem`, spacing in `rem`, borders and hairlines in `px`. |
-| Base unit | 4 px (0.25 rem). Every spacing, size and radius token is a multiple of 4, except 2 px for hairlines/focus offsets. |
-| Fluid values | `clamp(min, preferred-vw, max)` for display type, section padding and gutters. Min is the phone value, max the 1440 value. |
+| Base unit | 4 px (0.25 rem). Every spacing, size and radius token is a multiple of 4, except 2 px for hairlines/focus offsets. The page as rendered holds to it too: every padding, block margin and gap the browser computes is a multiple of 4 at every width (meter rule OFF_SCALE; an `em` padding on a 15 px label gives 9 px and fails). |
+| Fluid values | `clamp(min, preferred-vw, max)` for display type, section padding and gutters. Min is the phone value, max the 1440 value. Fluid spacing snaps to the scale: write the plain line, then the same value inside `round(down, <value>, 4px)` on the next line (older browsers keep the first), so 8vw at 1440 gives 112, not 115.2. Fluid type needs no snapping. |
 | Logical properties | `margin-inline`, `padding-block`, `inset-inline-start`, `text-align: start/end` everywhere. Physical `left/right` only for things that must not flip (a play icon). Floor in any RTL-capable build. |
 
 ## 2. Spacing
@@ -50,7 +50,7 @@ experience (portfolio, launch).
 | Item | Default |
 |---|---|
 | Columns | 12 on desktop (>= 1024), 8 on tablet (768-1023), 4 on phone. CSS Grid, not flex percentage math. |
-| Gutter (column gap) | `clamp(16px, 2vw, 32px)` |
+| Gutter (column gap) | `clamp(16px, 2vw, 32px)`, snapped with `round(down, ..., 4px)` |
 | Page margin (outer) | `clamp(16px, 4vw, 64px)`; equal on both sides. Persuade/Experience may use tight margins (16-32) with large things running to the edge. |
 | Container | content max 1280-1440; full-bleed bands allowed; cap very wide layouts at 1920. |
 | Text measure | 45-75ch for running text; floor <= 80ch. Constrain the text, not the page. |
@@ -71,7 +71,7 @@ experience (portfolio, launch).
 | Item | Persuade / Experience | Operate / Read |
 |---|---|---|
 | Ratio between steps | 1.25-1.5 (floor: adjacent roles >= 1.25x) | 1.2-1.25 |
-| Distinct sizes on a page | <= 5-6 | 4-9 |
+| Distinct sizes on a page | <= 5-6; more than 6 fails (meter rule TYPE_SIZES) | 4-9; more than 9 fails when `brief.modes` marks the page operate or read |
 | Display (hero) | `clamp(2.5rem, 6vw, 6rem)`; >= 4x body; max ~6 rem (larger only as a decided giant-wordmark direction) | 2-3 rem |
 | Body | 1.0625-1.25 rem (17-20 px) | 1 rem (16 px) |
 | Small / caption | 0.875 rem | 0.8125-0.875 rem |
@@ -88,9 +88,9 @@ experience (portfolio, launch).
 | Uppercase | only short labels/nav, with +0.04 to +0.08 em; never body (>= 80 chars in caps = fail) |
 | Headline length | hero 4-8 words; <= 2 lines at 1440, <= 3 at 390 |
 | Wrapping | `text-wrap: balance` on headings, `pretty` on body; no one-word last line on display type |
-| Weights | between sections of a page, hierarchy by size and space first; display may be regular; <= 3 weights per family on a page |
+| Weights | between sections of a page, hierarchy by size and space first; display may be regular; <= 3 weights per family on a page (meter rule TYPE_WEIGHTS). Before calling a page done, count its sizes and weights and cut each by what the hierarchy does not need: most pages read best on four sizes and two weights. |
 | Inside a component | a card, form, list row or price block builds hierarchy from weight and ink, not size: its title is at most one step larger than its body (often the same size), one weight heavier and in `ink`; secondary lines in `ink-muted`. At most 3 font sizes inside one component; five sizes on one card is the generated look. |
-| Numbers | `font-variant-numeric: tabular-nums` in tables, prices lists, anything compared |
+| Numbers | `font-variant-numeric: tabular-nums` in tables, prices lists, anything compared. A large figure that changes (a total, a balance, a running count) sets its fraction or unit a size smaller than the figure, from a size the page already uses, so the figure can grow without crowding what sits beside it. |
 | Paragraph rhythm | space between paragraphs = 0.75-1 em of body, or a first-line indent, never both |
 | Light text on dark | +0.05 line height, one weight step heavier |
 | Loading | `font-display: swap`, preload the above-the-fold face, fallback with size-adjust to limit shift |
@@ -111,6 +111,7 @@ experience (portfolio, launch).
 | Pure black / white | grounds use tinted near-black/near-white; pure #000 text on #fff is allowed for Read mode. |
 | Dark theme | designed, not inverted: `color-scheme: dark`, deep tinted ground, depth by surface steps, muted text re-checked. Only when the picks or brand ask for it. |
 | Status | never colour alone: icon or text too. |
+| One meaning per mark | On one screen, the accent (or any mark: a dot, a pulse, a shape) means one thing. When it already marks something that matters there (today's slot, a live point on a chart, what is new), the button on that screen is set in `ink`, not accent, so the eye has one place to go. A mark used twice on a screen says the two places belong together (the dot on the chart's current bar and the same dot beside the line that explains it); never reuse a mark for two unrelated things. |
 | Slop detectors | violet/indigo gradients and default indigo hexes, cyan-on-dark, gradient text, coloured glows, radial halos, reflex cream + terracotta: per the slop catalogue. |
 
 ## 6. Shape, borders and elevation

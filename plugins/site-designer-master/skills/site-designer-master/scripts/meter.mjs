@@ -14,11 +14,12 @@ import { qualityRules, cssRules } from './meter/rules-quality.mjs';
 import { slopRules } from './meter/rules-slop.mjs';
 import { contentRules } from './meter/rules-content.mjs';
 import { sceneRules } from './meter/rules-scene.mjs';
+import { systemRules } from './meter/rules-system.mjs';
 
 const PROBE = fs.readFileSync(path.join(SKILL_DIR, 'scripts', 'meter', 'probe.js'), 'utf8');
 const PROBE_SLOP = fs.readFileSync(path.join(SKILL_DIR, 'scripts', 'meter', 'probe-slop.js'), 'utf8');
 const AXE = path.join(SKILL_DIR, 'assets', 'vendor', 'axe.min.js');
-export const RULE_MODULES = [qualityRules, slopRules, contentRules, sceneRules];
+export const RULE_MODULES = [qualityRules, slopRules, contentRules, sceneRules, systemRules];
 // Extra runs at the widest width, each a fresh page load: { name, head: html at the top of <head>, flags: browser switches }.
 export const PASSES = [
   // Scroll-triggered reveals never fire: whatever is still invisible would stay invisible when a script fails.

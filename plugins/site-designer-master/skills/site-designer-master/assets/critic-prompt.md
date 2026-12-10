@@ -37,6 +37,12 @@ greys tinted toward the brand, or dead grey? Is a shadow two soft layers that ar
 with a dark border? In the frames over time, does every menu grow from the control that opened it, or fade up
 from nowhere?
 
+Read each heading together with what sits under it: a button, caption or row that repeats the heading's words
+("Claim rewards" under "Rewards") is a finding. Find the accent colour on each screen: if it marks something that
+matters there (today, a live point, what is new) and also fills the button, the eye has two places to go; and a
+mark used in two places must mean the same thing in both. A chart without values on its axis, or curves drawn as
+decoration, is a finding.
+
 ## 3a. The phone, beside real ones
 
 When the folder has `phone-compare.png`, it shows this site's first phone screen beside real sites' phone screens,

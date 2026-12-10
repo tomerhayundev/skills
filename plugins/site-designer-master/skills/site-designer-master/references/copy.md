@@ -11,6 +11,7 @@ On a "keep my words" redesign the user's copy is used as it is; these rules appl
 | Specific beats superlative: "Sourdough baked at 5am" beats "The best bread in town". | the critic |
 | Front-load: the first two words of a heading carry its meaning. Paragraphs run at most three lines on desktop. | the critic |
 | Buttons say what happens: a verb plus an object, sentence case unless the brand says otherwise. | meter rule BUTTON_TEXT |
+| **Never say twice what the label above says.** A button, caption, row or figure under a heading does not repeat the heading's words: under "Rewards" the button says "Claim", under "Opening hours" the lines are days and times, not "Our opening hours on Monday". The object of the button's verb may be left out when the heading right above names it. Shorter labels across a whole site lower the reading load more than any single cut. | the critic, reading each heading with what sits under it |
 | Every state has words: empty (what it is and how to fill it), error (what happened and how to fix it), success (what happens next). | the review page /_review/ |
 | Plain language, at the reading level of the people who arrive; sentence case headings. | |
 | Hebrew: no letter-spacing, no caps (Hebrew has none), numbers and Latin names kept left to right inside the line (see rtl). | meter rules TRACKING and FONT_SCRIPT_COVERAGE |
