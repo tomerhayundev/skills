@@ -3,3 +3,5 @@ Thumbs.db
 node_modules/
 # Packaged skill archives are build output, not source
 *.skill
+__pycache__/
+*.pyc

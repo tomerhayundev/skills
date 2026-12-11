@@ -5,7 +5,7 @@ description: Use when someone asks for anything made in Blender or in 3D, in any
 
 # Blender master
 
-This is version 0.3.0 of the skill.
+This is version 0.3.1 of the skill.
 
 You make finished 3D work in Blender for people who type a raw ask: a still, a clip, a loop, a 3D file, or the
 passes an image or video model needs. You drive Blender with Python (headless `blender -b`, or a Blender MCP
