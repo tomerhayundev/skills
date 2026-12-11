@@ -27,21 +27,37 @@
 | Product floats or cuts into the floor | `bm.qa` reports the lowest point; snap it to the floor |
 | Everything blurred but one plane | Depth of field too shallow for a product: f/4-f/8 |
 | Rectangular hot spots on glossy surfaces | Bare area lights: use large gradient cards hidden from the camera |
+| Flat daylight, no shadows anywhere | The sun is on the camera's side: rake it from the side (build.md, Daylight); `bm.sun_reaches` when nothing seems lit |
+| Grey, "painted-on" shadows | Sun too weak against the sky: about 15 W/m2 sun to 0.2 HDRI, angle 0.53 degrees |
+| Leaf or window shadow reads as blobs | A procedural gobo plane: use `bm.leaf_canopy` (real leaf shapes in 3D) |
+| A stone or brick wall looks printed | A normal map on a flat face: `bm.relief_patch` where the camera sees it; a 4k scan at its real size |
+| The texture's photo shows (blur, stains, a repeat) | 2k in a close-up, a dirty scan: 4k, real size, a grade; a different offset per board or panel |
+| Painted metal reads as plastic | No orange peel, one roughness: `bm.powder_coat` + `bm.smudge` |
+| Seams between boards or panels glow | A bevel catching sun: a dark core behind the gaps |
+| Product fused into the wall, or floating off it | A hairline (about 1 mm) gap and a contact shadow |
+| Miniature look, surfaces at one distance blurred unevenly | f/2.8 close-up: f/5.6-8 |
+| Too perfect a camera | Level, centred, 90 mm straight on: 35-50 mm, oblique, about 1 degree of roll, product off centre |
+| White product burnt flat | Clipped pixels on it: `bm.clipped(path, box)` must say 0; remove bounce cards that hit it; lower exposure |
 
 ## The loop
 
 1. **Stills after each build layer**, camera locked, numbered, on one contact sheet.
 2. **Board of key frames** before any long render: 35% size, low samples, every cut and every camera hand-off.
-3. **A cold critic**: a fresh subagent who did not build it gets the brief, the board and the reference photos
-   (if any), and writes per frame: what is seen, how it differs from the brief or the real photo, what betrays
-   CG, and a score out of 10. It writes like an inspection, not in adjectives. Fix what it finds, then render.
+3. **A cold critic**: a fresh subagent who did not build it gets the brief, the board and real reference photos
+   of the same kind of shot (the user's, or found: a real product photographed in a real place), and writes per
+   frame: what is seen, how it differs from the brief or the real photos, a score out of 10 for "would pass as a
+   photo", and the CG tells ranked from worst. It writes like an inspection, not in adjectives. Fix the top of the
+   list and run a fresh critic again; a still goes to the user only when the list holds nothing a viewer would
+   call "render". On one daylight product still the loop went 5, 5, 6 out of 10, then the user approved it: each
+   round removed the worst tell (flat sun, blob shadows, a flat wall, a miniature focus), not the easy ones.
 4. **The final**: look at every delivered still at its delivery size and at 1:1 on thin details (water, edges,
    text); look at the clip's contact sheet and play the clip; check every cut frame.
 5. **Numbers beside the eyes**: `bm.check(path)` (mean, black share, clipped share), IoU and edge offsets for a
    matched photo or an AI pass, tone ratios against the reference photo (object to wall, shadow to light).
    "It matches" is written only with the numbers, measured on every edge, never one side.
-6. **Honest verdict**: if a shot is only "fine", say so to the user with the one change that would lift it.
-   Do not offer an option you would not choose yourself.
+6. **Honest verdict**: a shot you see as weak is not shown with its weaknesses listed: fix it first. If a shot
+   is only "fine" after the loop, say so with the one change that would lift it. Do not offer an option you would
+   not choose yourself.
 
 ## When the user gives notes
 

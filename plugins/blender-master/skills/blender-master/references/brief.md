@@ -57,6 +57,19 @@ this beat list first: one line per panel with its time, framing and move, the ch
 Show that list before building; then build the cameras from it, not from the pictures. For an action shot whose
 shape is hard to describe, offer to make such a grid from the brief (6-12 panels) as the first step.
 
+## The surround is the user's taste
+
+Materials and objects round the product (a door, a frame, a table, a wall, a handle) are design calls, not
+physics: one user rejected a wooden frame, then a wooden door twice ("just not wood"), a lever handle that
+reached the product, and a white casing beside a white product. Before building the surround, offer two or three
+material directions in one line (or as quick stills) and let the user pick, or ask. Two rules hold whatever is
+picked:
+
+- **Contrast**: the product must separate from what is behind it in tone or colour (a white product on a dark or
+  mid-tone surface, never white on white).
+- **Room round it**: real sizes for the surround, and nothing crowding the product (a frame that looks tight round
+  it, a handle that reaches it). Placement where the real thing goes, as the real thing hangs or stands.
+
 ## Backdrop choice
 
 Render the same frame on three or four backdrops (a light neutral grey, a warm cream, a dark one, one brand

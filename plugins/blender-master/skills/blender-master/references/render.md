@@ -20,6 +20,13 @@ Denoising Data pass when the denoise may need redoing. Over-denoised stills look
 Ignore common low-end tips: a noise threshold of 0.5, big tiles, frame interpolation to halve render time (it
 smears product edges and reflections).
 
+**Denoiser on fine detail, measured** (knurled brushed metal with 4 mm raised lettering, a 360 px crop against a
+4096-sample reference, RTX 3080): 128 samples + denoiser 0.5 s, 38.7 dB, detail kept (0.97 of the reference's edge
+energy, lettering crisp); 256 + denoiser 0.8 s, 40.6 dB; 812 samples with the denoiser off and threshold 0.03 (a
+setting posted widely) 0.9 s, 34.9 dB and visibly grainy; 1024 off at 0.01 2.0 s, 40.6 dB. So the default stays:
+128-256 with the denoiser. When one detail does look smeared, render that crop both ways before changing the whole
+job (border render: `render.use_border`).
+
 ## Measured speed (one reference machine)
 
 | Job | Time |
@@ -37,6 +44,23 @@ Always time one frame at final settings first, multiply, and say the estimate be
   transparent) for cut-outs over another background; a shadow catcher floor (`ob.is_shadow_catcher = True`,
   Cycles) keeps the contact shadow on a transparent render.
 - Colour view per build.md Finish; data passes switch to Standard by themselves.
+- A white or pale product: `bm.clipped(path, box=bm.screen_box(cam, objs))` after every still; it must say 0
+  burnt pixels on the product (build.md, Finish).
+
+### Big stills on a small card (tiles)
+
+A 4 GB card's OpenImageDenoise fails at 4096 ("illegal memory access"), and also on a second render in the same
+Blender session. Render the still as overlapping tiles instead, one Blender process per tile, then join them:
+
+1. In the scene script, before rendering: `bm.tile(col, row, n=2, overlap=0.06)` (from an env variable such as
+   `TILE=0,1`). It sets a cropped border render; col 0 is left, row 0 is top.
+2. Run Blender once per tile (`n x n` processes, never a loop inside one session).
+3. `bm.stitch([[top-left, top-right], [bottom-left, bottom-right]], out, width, height, n=2, overlap=0.06)` in
+   any `blender -b --python` run: places each tile and blends the overlaps linearly, so the denoiser's edge
+   differences do not show. Measured on a 512 px test: mean difference from the whole-frame render 0.3/255.
+4. Skip passes nobody needs (shadow, AOVs, denoising data): each one costs memory on a small card.
+
+Look at the stitched picture at 1:1 along the seams before handing it over.
 
 ## Clips
 

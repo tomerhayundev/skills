@@ -22,7 +22,7 @@ import math
 import os
 
 import bpy
-from mathutils import Vector
+from mathutils import Matrix, Vector
 
 # ---------------------------------------------------------------------------------------------------------------
 # Scene
@@ -378,13 +378,15 @@ def assign(ob, mat):
 
 
 def image_material(name, color=None, rough=None, normal=None, metal=None, disp=None, scale=1.0, uv=False,
-                   grade=None, metal_value=None):
+                   grade=None, metal_value=None, offset=(0.0, 0.0, 0.0), normal_strength=1.0):
     """A PBR material from texture files (a CC0 texture set: colour, roughness, normal (OpenGL), metal, height).
     Colour is sRGB, the rest Non-Color. `scale` = repeats per metre. Default: box projection in object space, so
     it works without UVs on simple shapes, in renders only. uv=True reads the UV map instead (run bm.uv_box()
     first): the only kind a GLB, a game engine or another tool can carry. grade=(hue, saturation, value), e.g.
     (0.5, 1.1, 0.6) for darker, richer wood, corrects a texture whose colour is not what its name says, without
-    editing the file."""
+    editing the file. `offset` (metres x scale) shifts where the texture starts: give each repeated part (boards,
+    panels, tiles) its own offset, and a slightly different grade value, so they are not cut from one picture.
+    `normal_strength` scales the normal map (1.2-1.6 when a scan reads flat in raking light)."""
     m = bpy.data.materials.new(name)
     _nodes(m)
     nt = m.node_tree
@@ -392,6 +394,7 @@ def image_material(name, color=None, rough=None, normal=None, metal=None, disp=N
     coord = nt.nodes.new("ShaderNodeTexCoord")
     mapping = nt.nodes.new("ShaderNodeMapping")
     mapping.inputs["Scale"].default_value = (scale, scale, scale)
+    mapping.inputs["Location"].default_value = offset
     nt.links.new(coord.outputs["UV" if uv else "Object"], mapping.inputs["Vector"])
 
     def tex(path, non_color):
@@ -421,6 +424,7 @@ def image_material(name, color=None, rough=None, normal=None, metal=None, disp=N
         nt.links.new(tex(metal, True).outputs["Color"], bsdf.inputs["Metallic"])
     if normal:
         nm = nt.nodes.new("ShaderNodeNormalMap")
+        nm.inputs["Strength"].default_value = normal_strength
         nt.links.new(tex(normal, True).outputs["Color"], nm.inputs["Color"])
         nt.links.new(nm.outputs["Normal"], bsdf.inputs["Normal"])
     if disp:
@@ -705,9 +709,10 @@ def shadow_catcher(size=4.0):
 
 
 def import_model(path, height=None, name=None, col=None):
-    """Import GLB/GLTF/FBX/OBJ/STL/PLY/USD, join nothing, and return the new top objects. The group is put on the
-    floor (z=0), centred on x/y, and scaled so its height is `height` metres when given (generated and library
-    models arrive at any scale: always set the real size)."""
+    """Import GLB/GLTF/FBX/OBJ/STL/PLY/USD, join nothing, and return (root, meshes): an empty that holds the whole
+    import (move, turn and scale the model through it) and its mesh objects (for bounds, materials, qa). The group
+    is put on the floor (z=0), centred on x/y, and scaled so its height is `height` metres when given (generated
+    and library models arrive at any scale: always set the real size)."""
     before = set(bpy.data.objects)
     ext = os.path.splitext(path)[1].lower()
     ops = {
@@ -1694,3 +1699,470 @@ def save_blend(path, pack=False):
         bpy.ops.file.pack_all()
     bpy.ops.wm.save_as_mainfile(filepath=os.path.abspath(path), compress=True)
     return path
+
+
+# ---------------------------------------------------------------------------------------------------------------
+# Rendering a file someone else made
+
+
+def render_audit(animation=None):
+    """Read an opened .blend the way a render artist would before pressing Render: engine and device, samples and
+    noise, denoiser, colour view, size, frame range and rate, output, camera, missing files, hidden-but-rendering
+    surprises. Changes nothing. Returns {"settings": {...}, "problems": [...], "advice": [...]}: problems break or
+    spoil the render (missing textures, no camera, CPU only, an output inside Blender's folder); advice costs time
+    or quality (no denoiser at low samples, persistent data off on a clip). Say both to the user before changing
+    anything; the look settings (colour view, exposure, samples raised on purpose) are theirs to keep."""
+    sc = bpy.context.scene
+    r, c = sc.render, getattr(sc, "cycles", None)
+    moves = is_animated()
+    anim = moves if animation is None else animation
+    s = {"file": bpy.data.filepath, "blender": bpy.app.version_string, "engine": r.engine,
+         "size": [r.resolution_x, r.resolution_y, r.resolution_percentage],
+         "frames": [sc.frame_start, sc.frame_end, sc.frame_step], "fps": round(r.fps / r.fps_base, 3),
+         "view": sc.view_settings.view_transform, "look": sc.view_settings.look,
+         "exposure": sc.view_settings.exposure, "camera": sc.camera.name if sc.camera else None,
+         "output": r.filepath, "format": r.image_settings.file_format,
+         "media_type": getattr(r.image_settings, "media_type", None), "film_transparent": r.film_transparent,
+         "motion_blur": r.use_motion_blur, "persistent_data": r.use_persistent_data,
+         "objects": len(sc.objects), "lights": sum(1 for o in sc.objects if o.type == "LIGHT")}
+    problems, advice = [], []
+    if r.engine == "CYCLES" and c:
+        s.update(samples=c.samples, adaptive=c.use_adaptive_sampling, noise_threshold=c.adaptive_threshold,
+                 denoise=c.use_denoising, device=c.device, max_bounces=c.max_bounces,
+                 animated_seed=getattr(c, "use_animated_seed", None))
+        if c.device != "GPU":
+            advice.append("Cycles is set to CPU: bm.gpu() turns on the GPU (10-100x faster); a file never carries "
+                          "the machine's GPU choice, so a headless run starts on the CPU")
+        if not c.use_denoising and c.samples < 1024:
+            advice.append(f"denoiser off at {c.samples} samples: expect visible noise, or check that it was kept "
+                          "off on purpose (fine detail it would smear)")
+        if c.samples > 1024 and c.use_denoising:
+            advice.append(f"{c.samples} samples with the denoiser on: 128-256 with it usually looks the same; time "
+                          "one frame both ways")
+        if not c.use_adaptive_sampling:
+            advice.append("adaptive sampling off: on (threshold 0.01) saves time on simple areas")
+        if anim and not getattr(c, "use_animated_seed", True):
+            advice.append("seed not animated: the noise pattern stays fixed on screen in a clip")
+    elif r.engine in ("BLENDER_EEVEE", "BLENDER_EEVEE_NEXT"):
+        s.update(samples=sc.eevee.taa_render_samples)
+    if r.engine == "BLENDER_WORKBENCH":
+        problems.append("the engine is Workbench (a viewport look, not a final render): ask before switching")
+    if not sc.camera:
+        problems.append("no active camera: nothing will render")
+    out = bpy.path.abspath(r.filepath) if r.filepath else ""
+    if not r.filepath or out.startswith(("/tmp", "\\tmp")) or "Blender Foundation" in out:
+        problems.append(f"output path '{r.filepath}' is empty or a default: pass your own folder")
+    if anim and s["media_type"] == "VIDEO":
+        advice.append("renders straight to a video file: a crash loses all of it; render a PNG sequence and encode")
+    if anim and not r.use_persistent_data and r.engine == "CYCLES":
+        advice.append("persistent data off on a clip: on keeps the scene on the GPU between frames (2-3x faster)")
+    if not moves and sc.frame_end > sc.frame_start:
+        advice.append(f"frame range {sc.frame_start}-{sc.frame_end} but nothing is animated: a still (Blender's "
+                      "default range), render one frame")
+    s["animated"] = moves
+    if r.resolution_percentage != 100:
+        advice.append(f"resolution at {r.resolution_percentage}%: a preview setting left on, or meant?")
+    missing = []
+    for im in bpy.data.images:
+        if im.source in {"FILE", "SEQUENCE", "MOVIE"} and not im.packed_file and im.filepath:
+            if not os.path.exists(bpy.path.abspath(im.filepath)):
+                missing.append(im.filepath)
+    for lib in bpy.data.libraries:
+        if not os.path.exists(bpy.path.abspath(lib.filepath)):
+            missing.append(lib.filepath)
+    if missing:
+        problems.append(f"{len(missing)} missing files (render pink or empty): " + ", ".join(missing[:6]))
+    sneaky = [o.name for o in sc.objects if o.hide_get() and not o.hide_render and o.type in {"MESH", "CURVE"}]
+    if sneaky:
+        advice.append(f"{len(sneaky)} objects hidden in the viewport still render: " + ", ".join(sneaky[:6]))
+    s["missing_files"] = len(missing)
+    return {"settings": s, "problems": problems, "advice": advice}
+
+
+def is_animated():
+    """True when anything in the scene moves over time: keyed objects, cameras, lights, materials, the world,
+    shape keys, or a timeline camera switch. A file whose range is Blender's default 1-250 with nothing keyed is a
+    still."""
+    sc = bpy.context.scene
+    blocks = list(sc.objects) + [o.data for o in sc.objects if o.data] + list(bpy.data.materials) + \
+        list(bpy.data.worlds) + list(bpy.data.shape_keys) + list(bpy.data.node_groups)
+    for b in blocks:
+        ad = getattr(b, "animation_data", None)
+        if ad and (ad.action or ad.drivers or len(getattr(ad, "nla_tracks", []))):
+            return True
+    return any(m.camera for m in sc.timeline_markers)
+
+
+def time_frame(frame=None, folder=None):
+    """Render one frame at the file's own settings and return (seconds, path), so the whole job can be estimated
+    (seconds x frames) and told to the user before it starts."""
+    import time
+
+    sc = bpy.context.scene
+    folder = folder or bpy.app.tempdir
+    path = os.path.join(folder, f"test_{frame or sc.frame_current:04d}.png")
+    t = time.time()
+    render_still(path, frame=frame)
+    return round(time.time() - t, 2), path
+
+
+def edge_chips(ob, size=0.02, density=14, angle=50, depth=0.6, seed=0, break_mat=None, skip_floor=True):
+    """Knock real chips out of an object's sharp outer edges, so its outline breaks the way worn stone, concrete or
+    old wood does (wear painted in the shader never touches the silhouette). Picks convex edges sharper than
+    `angle` degrees and drops irregular chunks along them: `density` per metre of edge, gathered toward the corners
+    where knocks land, many small and a few up to `size` metres across, `depth` of each sunk into the solid; then
+    cuts them all with one exact boolean, applied. `break_mat` (a lighter, rougher version of the surface) goes on
+    the broken faces only: a fresh break is paler than the weathered skin. skip_floor leaves the edges resting on
+    the ground alone. Run it on the sharp, closed mesh BEFORE bm.bevel (a bevelled edge is no longer one sharp
+    edge, and the bevel then softens the rims). Close-ups of hard materials only: at a distance chips read as
+    noise, on a clean product as damage. Returns how many chips were cut."""
+    import bmesh
+    import random
+
+    rnd = random.Random(seed)
+    apply_modifiers(ob)
+    mw = ob.matrix_world
+    b = bmesh.new()
+    b.from_mesh(ob.data)
+    b.normal_update()
+    zmin = min((mw @ v.co).z for v in b.verts)
+    cut = bmesh.new()
+    n = 0
+    lim = math.radians(angle)
+    for e in b.edges:
+        if len(e.link_faces) != 2 or e.calc_face_angle_signed(0) < lim:  # outer corners only
+            continue
+        v0, v1 = (mw @ e.verts[0].co), (mw @ e.verts[1].co)
+        if skip_floor and max(v0.z, v1.z) - zmin < size * 0.5:
+            continue
+        length = (v1 - v0).length
+        out = (mw.to_3x3() @ (e.link_faces[0].normal + e.link_faces[1].normal)).normalized()
+        for _ in range(int(length * density + rnd.random())):
+            t = rnd.betavariate(0.55, 0.55)  # gathers toward both ends of the edge: the corners
+            r = size / 2 * max(0.18, rnd.random() ** 2.2)  # many small chips, a few big ones
+            centre = v0.lerp(v1, t) + out * r * (1 - 2 * depth)  # depth 0.5: centred on the edge
+            vs = bmesh.ops.create_icosphere(cut, subdivisions=1, radius=r)["verts"]  # few, flat facets: a fracture
+            sx, sy, sz = (0.5 + rnd.random() * 0.9 for _ in range(3))
+            rot = Matrix.Rotation(rnd.random() * math.pi, 4, "Z") @ Matrix.Rotation(rnd.random() * math.pi, 4, "X")
+            k = rnd.random() * 6
+            for v in vs:  # a lumpy, flattened chunk, not a ball
+                p = Vector((v.co.x * sx, v.co.y * sy, v.co.z * sz))
+                q = p / r
+                p *= 1 + 0.45 * (math.sin(q.x * 2.7 + k) * math.cos(q.y * 2.1 - k) * math.sin(q.z * 2.4 + 1))
+                v.co = rot @ p + centre
+            n += 1
+    b.free()
+    if not n:
+        cut.free()
+        return 0
+    me = bpy.data.meshes.new(ob.name + " chips")
+    cut.to_mesh(me)
+    cut.free()
+    cutter = bpy.data.objects.new(ob.name + " chips", me)
+    bpy.context.scene.collection.objects.link(cutter)
+    if break_mat:
+        if not ob.data.materials:
+            ob.data.materials.append(None)
+        me.materials.append(break_mat)
+    mod = ob.modifiers.new("Chips", "BOOLEAN")
+    mod.operation = "DIFFERENCE"
+    mod.solver = "EXACT"
+    mod.object = cutter
+    mod.use_self = True  # the chunks overlap each other
+    if break_mat:
+        mod.material_mode = "TRANSFER"  # the cut faces take the cutter's material: the fresh break
+    apply_modifiers(ob)
+    bpy.data.objects.remove(cutter)
+    smooth(ob, 20)  # keeps the break faceted and sharp-creased; a higher angle rounds chips into scoops
+    return n
+
+
+# ---------------------------------------------------------------------------------------------------------------
+# Daylight and photoreal detail (a product in a real place)
+
+
+def sun_direction(lamp):
+    """The way a sun lamp's light travels, from its rotation (not matrix_world, which is stale until the depsgraph
+    updates, so a ray cast right after turning the lamp would aim at the old sun)."""
+    return (lamp.rotation_euler.to_quaternion() @ Vector((0, 0, -1))).normalized()
+
+
+def sun(elevation_deg=30, azimuth_deg=210, strength=15.0, angle_deg=0.53, k=5000, name="Sun"):
+    """A real sun: a sun lamp `elevation_deg` above the horizon, from compass `azimuth_deg` (0 = from +Y, 90 = from
+    +X), `strength` W/m2 with the sun's own size `angle_deg` (0.53: a crisp edge that softens with distance, as a
+    real one does). Real sun is 3-4 stops over the shade: about 15 with an HDRI fill near 0.2 (bm.world_hdri);
+    a weak sun gives grey, painted-on shadows. Light from the side or a rake, never from the camera's side: the
+    product's own offset shadow must land where the camera sees it. Returns (lamp, direction it travels)."""
+    data = bpy.data.lights.new(name, "SUN")
+    data.energy = strength
+    data.angle = math.radians(angle_deg)
+    data.color = kelvin(k)
+    ob = bpy.data.objects.new(name, data)
+    bpy.context.scene.collection.objects.link(ob)
+    el, az = math.radians(elevation_deg), math.radians(azimuth_deg)
+    to_sun = Vector((math.cos(el) * math.sin(az), math.cos(el) * math.cos(az), math.sin(el)))
+    ob.rotation_euler = (-to_sun).to_track_quat("-Z", "Y").to_euler()
+    return ob, -to_sun
+
+
+def sun_reaches(lamp, points, ignore=()):
+    """Whether the sun reaches each point (a ray cast from it toward the sun). Returns [(point, True or the name of
+    what blocks it)]. Run it on the product's face and on the surface its shadow should fall on whenever a sunny
+    scene comes out flat or unlit: a wall, a head or a canopy is often in the way. `ignore`: invisible-to-camera
+    shadow casters you placed on purpose (a leaf canopy) still block; list their names to see past them. Start
+    points are nudged 1 mm toward the sun so a surface does not hit itself."""
+    bpy.context.view_layer.update()
+    dg = bpy.context.evaluated_depsgraph_get()
+    to_sun = -sun_direction(lamp)
+    out = []
+    for p in points:
+        o = Vector(p) + to_sun * 0.001
+        while True:
+            hit, loc, _n, _i, ob, _m = bpy.context.scene.ray_cast(dg, o, to_sun)
+            if hit and ob.name in ignore:
+                o = loc + to_sun * 0.0005
+                continue
+            break
+        out.append((tuple(round(v, 4) for v in p), True if not hit else ob.name))
+    return out
+
+
+def leaf_canopy(sun_dir, target, distance=1.5, spread=1.2, count=800, seed=7, clear=None, clear_r=0.0,
+                leaf=(0.035, 0.07), name="Leaf canopy"):
+    """A tree out of shot whose dappled shadow falls over `target`: hundreds of real leaf shapes in 3D (pointed
+    ovals `leaf` metres long, in 14 clumps with gaps between, each tilted at its own angle), a loose layer
+    `spread` metres across, square to the sun, `distance` metres up the sun's ray from `target`. Its shadow is
+    crisp near the branch and soft further off, with specks of light between, which a procedural gobo plane never
+    gives (it reads as blobs). Seen by nothing but shadow rays. `clear` (a point, usually the product) with
+    `clear_r` metres leaves a hole along the sun's ray to it, so only a few leaf edges touch the product."""
+    import random
+    import bmesh
+
+    rnd = random.Random(seed)
+    sun_dir = Vector(sun_dir).normalized()
+    centre = Vector(target) - sun_dir * distance
+    q = sun_dir.to_track_quat("-Z", "Y")
+    u, v = q @ Vector((1, 0, 0)), q @ Vector((0, 1, 0))
+    clumps = [(rnd.uniform(-spread / 2, spread / 2), rnd.uniform(-spread / 2, spread / 2),
+               rnd.uniform(0.07, 0.18) * spread) for _ in range(14)]
+    b = bmesh.new()
+    for _ in range(count):
+        cx, cy, r = rnd.choice(clumps)
+        a, d = rnd.uniform(0, 2 * math.pi), r * math.sqrt(rnd.random())
+        p = centre + u * (cx + d * math.cos(a)) + v * (cy + d * math.sin(a)) + sun_dir * rnd.uniform(-0.25, 0.25)
+        if clear is not None:
+            w = p - Vector(clear)
+            w -= sun_dir * w.dot(sun_dir)
+            if w.length < clear_r:
+                continue
+        length = rnd.uniform(*leaf)
+        width = length * rnd.uniform(0.35, 0.5)
+        turn, tilt = rnd.uniform(0, 2 * math.pi), rnd.uniform(-0.9, 0.9)  # leaves hang at every angle
+        ax = u * math.cos(turn) + v * math.sin(turn)
+        side = sun_dir.cross(ax).normalized()
+        side = (side * math.cos(tilt) + sun_dir * math.sin(tilt)).normalized()
+        rim = [p + ax * (i / 12 - 0.5) * length + side * math.sin(math.pi * i / 12) * width / 2 for i in range(13)]
+        rim += [p + ax * (i / 12 - 0.5) * length - side * math.sin(math.pi * i / 12) * width / 2
+                for i in range(11, 0, -1)]
+        b.faces.new([b.verts.new(c) for c in rim])  # a pointed oval, both tips sharp
+    me = bpy.data.meshes.new(name)
+    b.to_mesh(me)
+    b.free()
+    ob = bpy.data.objects.new(name, me)
+    bpy.context.scene.collection.objects.link(ob)
+    for attr in ("visible_camera", "visible_diffuse", "visible_glossy", "visible_transmission",
+                 "visible_volume_scatter"):
+        setattr(ob, attr, False)
+    assign(ob, material(name, "clay", base="#2d3a1e", rough=0.6))
+    return ob
+
+
+def relief_patch(name, x0, x1, z0, z1, y, height_map, size_m, depth=0.015, step=0.004, mat=None):
+    """Real relief where the camera sees it: a grid in a wall's plane (XZ, its face toward -Y, at `y`) every `step`
+    metres, pushed out up to `depth` metres by a scan's height map, with UVs in the wall's own metres over the
+    scan's tile size `size_m`. Give it the same scan as material on the same UVs:
+    image_material(..., scale=1.0, uv=True) with the wall's grade. Keep the rest of the wall flat with the scan
+    box-projected at 1 / size_m (the wall's origin at the world origin and no offset, so the two line up); put the
+    patch a hair in front of that face. A normal map on a flat face goes flat in raking sun;
+    this does not. Cost: (width / step) x (height / step) faces, so keep it to the part in shot."""
+    nx, nz = max(2, int((x1 - x0) / step)), max(2, int((z1 - z0) / step))
+    me = bpy.data.meshes.new(name)
+    verts = [(x0 + (x1 - x0) * i / nx, y, z0 + (z1 - z0) * j / nz) for j in range(nz + 1) for i in range(nx + 1)]
+    faces = [(j * (nx + 1) + i, j * (nx + 1) + i + 1, (j + 1) * (nx + 1) + i + 1, (j + 1) * (nx + 1) + i)
+             for j in range(nz) for i in range(nx)]
+    me.from_pydata(verts, [], faces)
+    me.update()
+    for poly in me.polygons:  # the face toward -Y, the way the displacement pushes
+        if poly.normal.y > 0:
+            poly.flip()
+        poly.use_smooth = True
+    uv = me.uv_layers.new(name="UVMap")
+    for loop in me.loops:
+        co = me.vertices[loop.vertex_index].co
+        uv.data[loop.index].uv = (co.x / size_m, co.z / size_m)
+    ob = bpy.data.objects.new(name, me)
+    bpy.context.scene.collection.objects.link(ob)
+    img = bpy.data.images.load(height_map, check_existing=True)
+    img.colorspace_settings.name = "Non-Color"
+    tex = bpy.data.textures.new(name + " height", "IMAGE")
+    tex.image = img
+    mod = ob.modifiers.new("Relief", "DISPLACE")
+    mod.texture, mod.texture_coords, mod.uv_layer = tex, "UV", "UVMap"
+    mod.direction, mod.strength, mod.mid_level = "NORMAL", depth, 0.5
+    if mat:
+        assign(ob, mat)
+    return ob
+
+
+def smudge(mat, amount=0.1, scale=3.0):
+    """Hands and weather on a painted or coated surface: its roughness drifts by +-`amount` over patches 1/`scale`
+    metres wide. Shows at grazing angles, never as a pattern. Works on any material with a plain Roughness value."""
+    nt = mat.node_tree
+    bsdf = node(nt, "BSDF_PRINCIPLED")
+    base = bsdf.inputs["Roughness"].default_value
+    coord = nt.nodes.new("ShaderNodeTexCoord")
+    noise = nt.nodes.new("ShaderNodeTexNoise")
+    noise.inputs["Scale"].default_value = scale
+    noise.inputs["Detail"].default_value = 8
+    noise.inputs["Roughness"].default_value = 0.65
+    nt.links.new(coord.outputs["Object"], noise.inputs["Vector"])
+    mr = nt.nodes.new("ShaderNodeMapRange")
+    mr.inputs["To Min"].default_value = max(0.0, base - amount)
+    mr.inputs["To Max"].default_value = min(1.0, base + amount)
+    nt.links.new(noise.outputs["Fac"], mr.inputs["Value"])
+    nt.links.new(mr.outputs["Result"], bsdf.inputs["Roughness"])
+    return mat
+
+
+def powder_coat(name, base="#2a2c2f", rough=0.52, peel=0.9, tone=0.06):
+    """Powder-coated metal (door frames, railings, fixtures): paint, not bare metal. An orange-peel bump you can
+    see in a close-up (`peel` strength at about 0.4 mm), a slight tone drift (`tone`), a thin coat; add
+    bm.smudge() for handling. A smooth coat with no peel reads as plastic or CG."""
+    m = bpy.data.materials.new(name)
+    nt = _nodes(m)
+    bsdf = node(nt, "BSDF_PRINCIPLED")
+    col = srgb(base)
+    _set(bsdf, "Roughness", rough)
+    _set(bsdf, "Coat Weight", 0.06)
+    _set(bsdf, "Coat Roughness", 0.1)
+    coord = nt.nodes.new("ShaderNodeTexCoord")
+    drift = nt.nodes.new("ShaderNodeTexNoise")
+    drift.inputs["Scale"].default_value = 6.0
+    nt.links.new(coord.outputs["Object"], drift.inputs["Vector"])
+    ramp = nt.nodes.new("ShaderNodeValToRGB")
+    ramp.color_ramp.elements[0].color = (*[c * (1 - tone) for c in col], 1)
+    ramp.color_ramp.elements[1].color = (*[min(c * (1 + tone), 1) for c in col], 1)
+    nt.links.new(drift.outputs["Fac"], ramp.inputs["Fac"])
+    nt.links.new(ramp.outputs["Color"], bsdf.inputs["Base Color"])
+    fine = nt.nodes.new("ShaderNodeTexNoise")
+    fine.inputs["Scale"].default_value = 180.0
+    fine.inputs["Detail"].default_value = 10
+    nt.links.new(coord.outputs["Object"], fine.inputs["Vector"])
+    bp = nt.nodes.new("ShaderNodeBump")
+    bp.inputs["Strength"].default_value = peel
+    bp.inputs["Distance"].default_value = 0.0004
+    nt.links.new(fine.outputs["Fac"], bp.inputs["Height"])
+    nt.links.new(bp.outputs["Normal"], bsdf.inputs["Normal"])
+    return m
+
+
+def screen_box(cam, objs, size=None):
+    """The objects' box in the picture, in pixels (x0, y0, x1, y1), y from the top; for bm.clipped and crops."""
+    from bpy_extras.object_utils import world_to_camera_view
+
+    sc = bpy.context.scene
+    bpy.context.view_layer.update()
+    w, h = size or (sc.render.resolution_x * sc.render.resolution_percentage // 100,
+                    sc.render.resolution_y * sc.render.resolution_percentage // 100)
+    pts = [world_to_camera_view(sc, cam, o.matrix_world @ Vector(c)) for o in objs for c in o.bound_box]
+    xs = [min(max(p.x, 0), 1) for p in pts]
+    ys = [min(max(p.y, 0), 1) for p in pts]
+    return (int(min(xs) * w), int((1 - max(ys)) * h), int(math.ceil(max(xs) * w)), int(math.ceil((1 - min(ys)) * h)))
+
+
+def clipped(path, box=None, mask=None, level=250):
+    """Burnt pixels on the product: those whose every channel is at least `level` (of 255), inside `box` (pixels,
+    from bm.screen_box) or where `mask` (a bm.mask_pass picture, white = product) is white. A white product must
+    come out at zero: a handful of burnt pixels reads as a flat white sticker ("burnt white"). Fix with exposure,
+    a weaker key or no bounce card on it, not in post. Returns {"pixels", "share", "of"}."""
+    import numpy as np
+
+    def load(p):
+        img = bpy.data.images.load(p, check_existing=False)
+        w, h = img.size
+        a = np.empty(w * h * 4, dtype=np.float32)
+        img.pixels.foreach_get(a)
+        bpy.data.images.remove(img)
+        return a.reshape(h, w, 4)[::-1]  # rows from the top
+
+    px = load(path)
+    sel = np.ones(px.shape[:2], dtype=bool)
+    if box:
+        x0, y0, x1, y1 = box
+        sel[:] = False
+        sel[y0:y1, x0:x1] = True
+    if mask:
+        sel &= load(mask)[:, :, 0] > 0.5
+    hot = (px[:, :, :3].min(axis=2) >= level / 255.0 - 1e-4) & sel
+    n, of = int(hot.sum()), int(sel.sum())
+    return {"pixels": n, "share": round(n / max(of, 1), 6), "of": of}
+
+
+def tile(col, row, n=2, overlap=0.06):
+    """Render only tile (col, row) of an n x n grid, cropped (border render), each overlapping its neighbours by
+    `overlap` of the frame; col 0 is left, row 0 is top. For a big still a small card cannot finish in one go
+    (a 4 GB card's denoiser fails at 4096, and on a second render in one Blender session): one tile per Blender
+    process, then bm.stitch(). Returns the tile's border as fractions (x0, x1, y0, y1), y from the bottom."""
+    r = bpy.context.scene.render
+    step = 1.0 / n
+    x0, x1 = max(0.0, col * step - overlap / 2), min(1.0, (col + 1) * step + overlap / 2)
+    y1, y0 = min(1.0, 1 - row * step + overlap / 2), max(0.0, 1 - (row + 1) * step - overlap / 2)
+    r.use_border, r.use_crop_to_border = True, True
+    r.border_min_x, r.border_max_x, r.border_min_y, r.border_max_y = x0, x1, y0, y1
+    return x0, x1, y0, y1
+
+
+def stitch(paths, out, width, height, n=2, overlap=0.06):
+    """Join the tiles bm.tile() rendered into one width x height picture, blending each overlap linearly so no
+    seam shows (the denoiser differs a little at each tile's edge). `paths[row][col]`, row 0 at the top. Runs in
+    any Blender (numpy, no PIL), e.g. a 20-line `blender -b --python` script after the tile renders."""
+    import numpy as np
+
+    acc = np.zeros((height, width, 4), dtype=np.float64)
+    wsum = np.zeros((height, width, 1), dtype=np.float64)
+    step = 1.0 / n
+    ov = max(1, int(round(overlap * width)))
+    for row in range(n):
+        for col in range(n):
+            img = bpy.data.images.load(paths[row][col], check_existing=False)
+            w, h = img.size
+            a = np.empty(w * h * 4, dtype=np.float32)
+            img.pixels.foreach_get(a)
+            bpy.data.images.remove(img)
+            a = a.reshape(h, w, 4)  # rows from the bottom, as Blender stores them
+            x0 = int(round(max(0.0, col * step - overlap / 2) * width))
+            y0 = int(round(max(0.0, 1 - (row + 1) * step - overlap / 2) * height))
+            x0, y0 = min(x0, width - w), min(y0, height - h)
+
+            def ramp(length, lo_edge, hi_edge):
+                r = np.ones(length)
+                k = min(ov, length // 2)
+                if lo_edge:
+                    r[:k] = np.linspace(0, 1, k + 2)[1:-1]
+                if hi_edge:
+                    r[-k:] = np.linspace(1, 0, k + 2)[1:-1]
+                return r
+
+            wx = ramp(w, x0 > 0, x0 + w < width)
+            wy = ramp(h, y0 > 0, y0 + h < height)
+            wt = (wy[:, None] * wx[None, :])[:, :, None]
+            acc[y0:y0 + h, x0:x0 + w] += a * wt
+            wsum[y0:y0 + h, x0:x0 + w] += wt
+    pix = (acc / np.maximum(wsum, 1e-9)).astype(np.float32)
+    img = bpy.data.images.new("stitched", width, height, alpha=True)
+    img.pixels.foreach_set(pix.ravel())
+    img.filepath_raw = os.path.abspath(out)
+    img.file_format = "PNG"
+    img.save()
+    bpy.data.images.remove(img)
+    return out

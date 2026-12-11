@@ -14,12 +14,14 @@
    | Studio or outdoor light | `search hdri studio`, `search hdri sunset` | Studio HDRIs give glossy objects something to reflect |
    | A surface (concrete, wood, marble, fabric, plaster, metal) | `search texture marble` | Maps: colour, roughness, OpenGL normal, height. Wire with `bm.image_material(...)` |
    | A prop, furniture, plant, food, container | `search model chair` | Poly Haven models list their real size in mm: use it. Everyday turned objects (mugs, cups, bottles, bowls) are mostly missing: when the search says "nothing fits", lathe one from its profile |
-   | Then | `get <id> --res 2k` (1k for previews, 4k for close-ups) | Files and `manifest.json` land in the library and are reused |
+   | Then | `get <id> --res 2k` (1k for previews, 4k for any surface in a close-up: 2k reads blurry there and the source photo shows) | Files and `manifest.json` land in the library and are reused |
 
    Both sources are CC0 (any use, commercial included, no credit needed) and need no account. Set no key, send no
    personal data; the script identifies itself with a plain user agent as the libraries ask.
    The free libraries are strong on HDRIs, surfaces, furniture and nature, weak on everyday products (a dozen
    dishes, about ten vases, no people): plan to build cups, bottles and packs procedurally and say so up front.
+   Pick a scan by its condition, not its name: one as new as the real material (a rusty, flaking plate is not a
+   fresh powder coat; a stained stone is graded clean or skipped). Note each scan's real tile size and use it.
    Texture names do not promise colour: a "walnut" set came out pale tan. Compare the first render with what
    the material really looks like and correct it in the material, not the file:
    `bm.image_material(..., grade=(0.5, 1.1, 0.6))` (hue, saturation, value; 0.5 hue = unchanged). Bake before a

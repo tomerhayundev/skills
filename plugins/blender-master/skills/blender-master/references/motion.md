@@ -26,6 +26,8 @@
 | Rack focus | Two subjects at different depth | Animate `dof.focus_distance` |
 | Through the action | Liquids, mechanisms, builds | Camera at the object's scale, inside the event; arc up and over instead of pulling straight back through geometry |
 | Real cuts | Anything over ~5 s | Several cameras bound to timeline markers; different angle and distance per shot; the product need not be in every frame |
+| Foreground reveal | A place, a set, an environment | Slide past a dark element close to the lens (a rock, a pillar, a door frame) to uncover the set: the fast-moving foreground against the slow background is the parallax that sells depth; haze toward the distance (atmosphere layer) sells the scale. Keep the foreground out of focus and off the subject |
+| Specimen film | A craft or natural-material object (wood, stone, ceramic, leather, a tool) | An editorial card (the object small on white or paper, a short text block) opens and closes a slow macro travel along the material at shallow focus, over its cut face or end grain. Calm, archival, no music hits; the material is the event. Model the end grain or cut face properly first: rings and radial cracks on wood, the break of stone |
 
 Small moves do not read: a 25-degree orbit over four seconds looks static in a feed. Make the change obvious at
 phone size.

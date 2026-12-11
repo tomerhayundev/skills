@@ -127,6 +127,10 @@ Its mistakes spread through the whole clip: check it closely before using it.
   move, resize or redesign anything. Change only materials and surroundings: <material per part>; <room, light
   direction>; gentle natural shadows, slight sensor noise." A render placed beside photos as a "structure
   reference" gets ignored; edit the render itself.
+- **Never over a product that is for sale.** An image-edit or img2img pass changed a product's details (how many
+  grooves, its width) even when told to keep it exactly. When the product must be exact, AI touches only what is
+  not the product (the surround, a sky), with the product masked out (`bm.mask_pass`) and laid back from the
+  render; better still, make the render photoreal and skip the pass.
 
 ## Measure what came back
 

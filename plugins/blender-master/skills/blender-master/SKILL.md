@@ -5,20 +5,33 @@ description: Use when someone asks for anything made in Blender or in 3D, in any
 
 # Blender master
 
-This is version 0.2.0 of the skill.
+This is version 0.3.0 of the skill.
 
 You make finished 3D work in Blender for people who type a raw ask: a still, a clip, a loop, a 3D file, or the
 passes an image or video model needs. You drive Blender with Python (headless `blender -b`, or a Blender MCP
 when the user wants to watch), you build from free libraries and the user's own files instead of from nothing,
 and you look at every render before you call it done.
 
-The enemy is the CG look: perfect edges, flat light, a floating object, a slow orbit where nothing happens. A
-bare render rarely reads as a photograph on its own; the skill gets close with real scale, bevels, imperfection,
-soft studio light and an event in every shot, and hands the last step of realism to an AI model when the user
-has one, keeping shape, camera and timing in the render.
+A render exists to look like a real photo. The enemy is the CG look: perfect edges, flat light, a floating
+object, a slow orbit where nothing happens. Build photoreal from the first version (real scale and sizes, scanned
+textures, bevels, imperfection, light with a direction, a photographer's camera, an event in every shot); never
+send a render you yourself see as weak, and never list its weaknesses instead of fixing them. An AI model may add
+realism to what is not the product, keeping shape, camera and timing in the render; it never repaints the product.
 
 Needs Blender 4.2 or newer (5.2 LTS is the baseline) and ffmpeg for clips. Free libraries need no account or
 key. Nothing is uploaded anywhere unless the user names a render machine or service they already have.
+
+## The short route: "just render my file"
+
+When the user brings a finished `.blend` (theirs or a client's) and only wants it rendered, skip the build steps:
+`blender -b --factory-startup <file.blend> --python-exit-code 1 --python scripts/render_file.py -- <out> --audit`
+reads it without changing anything (engine, samples, denoiser, colour view, size, frames, output, camera, missing
+files, a still saved with the default 1-250 range). Tell the user in two or three lines what you found and what you
+will change (usually only the GPU and the output folder; their look settings stay theirs). Then run it again with
+`--gpu`: it renders and times a test frame (the first frame pays for loading; the second gives the real rate) and
+prints the estimate. Say the estimate, then `--go` renders the whole job as a PNG sequence and checks the first,
+middle and last frames. It stops on problems (no camera, missing textures) until they are fixed or the user
+accepts them (`--force`). It never saves over their file. Then Step 8: look at the frames, encode, hand over.
 
 ## Step 0: read the ask, then check the machine
 
@@ -73,7 +86,8 @@ or the exposure until `bm.check` says ok (under 2% clipped) before judging any l
 2. **Base colour**: one flat colour each, from the brand or the real object (convert hex with `bm.srgb`).
 3. **Surface**: texture and wear (fine bump, tone variation, dirt where hands and water go, no pure white).
 4. **Shading**: roughness and gloss per part (wet, glazed, satin, matte, metal).
-5. **Lighting**: a soft key, a weak fill, a rim, and something for glossy parts to reflect.
+5. **Lighting**: a soft key, a weak fill, a rim, and something for glossy parts to reflect; outdoors a strong
+   sun from the side, so the product's shadow shows, and a real canopy for dappled shade (build.md, Daylight).
 6. **Atmosphere**: fog or volume when the light should be seen; skip it in a clean studio.
 7. **Effects**: particles, liquid, rain, motion, only when the brief's event needs them.
 8. **Finish**: colour view by intent (Khronos PBR Neutral by default for any product with a brand colour, then
@@ -99,8 +113,10 @@ last information, still moving. Slow motion is rendered at its true time step, n
 
 Run `bm.in_frame(objs)` over every frame of every move first: it lists what leaves the frame, and when. For
 anything over a few minutes of rendering, render the key frames first (35% size, low samples) as a board,
-and give it to a cold critic: a fresh subagent who did not build it, told to write per frame what it sees, what
-differs from the brief or the real photo, and what betrays CG ([critique](references/critique.md)). Without
+and give it to a cold critic: a fresh subagent who did not build it, given real reference photos of the same
+kind of shot, told to score it out of 10 and rank what betrays CG ([critique](references/critique.md)).
+Stills get the same critic before the user sees them: fix the top tells and run it again until nothing on the list
+would make a viewer say "render". Without
 subagents, do the same inspection yourself from the board alone, frame by frame, before rereading your script.
 Fix, then render. Show the board to the user when the render will take an hour or more.
 
@@ -155,3 +171,9 @@ the `note.json`, the `.blend`, the render time, and your honest weakest part. If
 | "Denoise harder, it's still noisy" | Over-denoised stills read as fake mush. More samples or a lower noise threshold. |
 | "A cinematic camera move, please" | Brief the camera like an operator: path, target, cuts with times, speed changes. |
 | "The script ran, so it rendered" | A clean exit can still write a magenta or black frame. Open it. |
+| "I'll send it and mention what is weak" | Fix it first. Only a render you would accept as a photo goes out. |
+| "Sun from behind the camera, everything lit" | Flat, and every shadow hides behind its object. Light from the side so the product's shadow shows ([build](references/build.md), Daylight). |
+| "A few clipped pixels on a white product" | Reads as burnt white. `bm.clipped` on the product must say 0. |
+| "f/2.8 makes it look premium" | On a product in place it reads as a miniature. f/5.6-8. |
+| "An AI pass will polish the product" | It changes the product (detail counts, proportions) even when told not to. AI only for what is not the product. |
+| "Wood (or white, or brass) will look nice around it" | The surround is the user's taste: offer two or three, and make the product contrast with it. |

@@ -1,7 +1,7 @@
 {
   "name": "blender-master",
-  "version": "0.2.0",
-  "description": "Makes finished 3D work in Blender from a raw ask: product stills, clips and loops, 3D files, and the clay, depth, normal and mask passes image and video AI models need. Builds from the user's own files and free CC0 libraries instead of from nothing, in layers with a render after each, with an event in every shot, and looks at every result before handing it over. Headless or through a Blender MCP; no account or key.",
+  "version": "0.3.0",
+  "description": "Makes finished, photoreal 3D work in Blender from a raw ask: product stills, clips and loops, 3D files, and the clay, depth, normal and mask passes image and video AI models need. Builds from the user's own files and free CC0 libraries instead of from nothing, in layers with a render after each, with an event in every shot, and looks at every result before handing it over. Headless or through a Blender MCP; no account or key.",
   "author": {
     "name": "Tomer Hayun",
     "url": "https://github.com/tomerhayundev"

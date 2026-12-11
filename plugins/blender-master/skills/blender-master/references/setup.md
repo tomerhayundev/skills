@@ -19,7 +19,9 @@ blender -b --factory-startup --python scripts/examples/product_still.py -- <out>
 ```
 It prints `BM_REPORT` with the device it used (`OPTIX`, `CUDA`, `HIP`, `METAL`, `ONEAPI` or `CPU`), seconds per
 render and a check of each picture. A `HIPEW initialization failed` warning on an NVIDIA machine is harmless.
-If the device is `CPU` on a machine with a GPU, say so: renders will be 10-100x slower.
+If the device is `CPU` on a machine with a GPU, say so: renders will be 10-100x slower. Note the card's memory:
+on 4 GB the denoiser fails on big stills and on a second render in one session, so render one still per process
+and big ones as tiles (render.md, "Big stills on a small card").
 
 `--factory-startup` matters: the user's own preferences and add-ons are not loaded, so every run is the same.
 It also means GPU preferences are not loaded: `bm.gpu()` sets them in every script. Add `--python-exit-code 1`
