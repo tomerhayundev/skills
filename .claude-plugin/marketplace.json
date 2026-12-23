@@ -1,7 +1,7 @@
 {
   "$schema": "https://anthropic.com/claude-code/marketplace.schema.json",
   "name": "tomerhayundev-skills",
-  "description": "Claude Code plugins and skills by Tomer Hayun: the Remotion video family (one master skill for every kind of video, plus single-purpose specialists generated from it), production deploy pipelines, skill publishing, and visual verification.",
+  "description": "Claude Code plugins and skills by Tomer Hayun: the Remotion video family (one master skill for every kind of video, plus single-purpose specialists generated from it), skill publishing, and visual verification.",
   "owner": {
     "name": "Tomer Hayun",
     "url": "https://github.com/tomerhayundev"
@@ -219,27 +219,6 @@
       "license": "CC-BY-ND-4.0"
     },
     {
-      "name": "deploy-production-level",
-      "description": "Production deploy pipeline on GitHub Actions and Cloudflare Workers: a required quality gate, PR preview environments, staging on every merge, human-promoted production releases tagged with their Worker version, instant rollback, and a hook that stops AI agents from deploying. Invoke it explicitly.",
-      "source": "./plugins/deploy-production-level",
-      "author": {
-        "name": "Tomer Hayun",
-        "url": "https://github.com/tomerhayundev"
-      },
-      "category": "development",
-      "keywords": [
-        "deployment",
-        "ci",
-        "github-actions",
-        "cloudflare",
-        "workers",
-        "staging",
-        "rollback"
-      ],
-      "homepage": "https://github.com/tomerhayundev/skills/tree/main/plugins/deploy-production-level",
-      "license": "CC-BY-ND-4.0"
-    },
-    {
       "name": "publish-skill",
       "description": "Publish a skill or plugin to your Claude Code marketplace repos: routes public vs private, scaffolds the entry and README row, scans for secrets and private content, validates, test-installs in a throwaway config, and keeps a local copy. Includes a history-purge recipe for leaks.",
       "source": "./plugins/publish-skill",
@@ -380,6 +359,7 @@
     "remotion-video-pipeline": "remotion-video-promo",
     "codex-loop": null,
     "stitch-sdk": null,
-    "wix-app-dev": null
+    "wix-app-dev": null,
+    "deploy-production-level": null
   }
 }
