@@ -31,6 +31,11 @@ export function findChrome() {
   return candidates().find(isFile) || null;
 }
 
+// Chrome gives a machine without a GPU no WebGL unless asked. The switch lets a page reach the software renderer, so
+// only our own pages from disk get it, never a live address.
+export const SOFTWARE_GL = '--enable-unsafe-swiftshader';
+export const softwareGl = (target) => (/^file:/i.test(target) ? [SOFTWARE_GL] : []);
+
 function run(args, { timeoutMs = 90000 } = {}) {
   const chrome = findChrome();
   if (!chrome) throw new Error('No Chrome or Edge was found. Install one, or set SITE_CHROME to its path.');
@@ -38,7 +43,7 @@ function run(args, { timeoutMs = 90000 } = {}) {
   try {
     const res = spawnSync(chrome, [
       '--headless=new', '--disable-gpu', '--no-first-run', '--no-default-browser-check', '--hide-scrollbars',
-      '--allow-file-access-from-files', '--disable-extensions', `--user-data-dir=${profile}`, ...args,
+      '--allow-file-access-from-files', '--disable-extensions', `--user-data-dir=${profile}`, ...softwareGl(args.at(-1)), ...args,
     ], { encoding: 'utf8', timeout: timeoutMs, maxBuffer: 256 * 1024 * 1024, windowsHide: true });
     if (res.error) throw res.error;
     return res;

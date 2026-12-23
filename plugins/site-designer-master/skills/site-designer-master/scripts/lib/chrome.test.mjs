@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { findChrome, dumpDom, screenshot, readProbe, EMIT_JS } from './chrome.mjs';
+import { findChrome, dumpDom, screenshot, readProbe, EMIT_JS, softwareGl, SOFTWARE_GL } from './chrome.mjs';
 import { pngSize } from './png.mjs';
 
 const CHROME = findChrome();
@@ -43,4 +43,15 @@ test('framed pages see exactly the width asked, even below the browser minimum',
   assert.deepEqual([...img.data.subarray(0, 3)], [0, 255, 0]);
   const x = (300 - 1) * 375 * 4 + (375 - 1) * 4;
   assert.deepEqual([...img.data.subarray(x, x + 3)], [0, 255, 0], 'the far corner is the page, not blank');
+});
+
+test('only a page from disk may use software GL, never a live address', () => {
+  assert.deepEqual(softwareGl('file:///tmp/site/index.html'), [SOFTWARE_GL]);
+  for (const u of ['https://studio.example/', 'http://studio.example/', 'http://127.0.0.1:8080/', 'HTTPS://STUDIO.EXAMPLE/']) assert.deepEqual(softwareGl(u), [], u);
+});
+
+test('the switches that turn WebGL off still do on a page from disk', { skip }, () => {
+  const f = path.join(tmp(), 'gl.html');
+  fs.writeFileSync(f, `<!doctype html><body><script>${EMIT_JS}var c=document.createElement('canvas');__emit({gl:!!(c.getContext('webgl2')||c.getContext('webgl'))})</script>`);
+  assert.deepEqual(readProbe(dumpDom(f, { flags: ['--disable-webgl', '--disable-3d-apis'] })), { gl: false });
 });

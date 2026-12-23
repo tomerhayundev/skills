@@ -1,7 +1,7 @@
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';
-import { findChrome } from './lib/chrome.mjs';
+import { findChrome, SOFTWARE_GL } from './lib/chrome.mjs';
 import { openBrowser } from './lib/cdp.mjs';
 import { pngSize } from './lib/png.mjs';
 
@@ -185,4 +185,20 @@ document.title = "ran";
     assert.equal(seen.some((p) => p.startsWith('localhost')), false, `nothing refused got through (${seen.join(', ')})`);
     assert.ok(browser.refused.has('localhost'), 'the gate saw and refused it');
   } finally { await browser.close(); s2.close(); }
+});
+
+test('only our own pages from disk get software GL: not a plain launch, not a guarded one', { skip, timeout: 90000 }, async () => {
+  const carries = async (options) => {
+    const browser = await openBrowser(options);
+    try {
+      const page = await browser.open('chrome://version', { settleMs: 300 });
+      const line = await page.eval('document.getElementById("command_line").textContent');
+      await page.close();
+      assert.match(line, /--headless/);
+      return line.includes(SOFTWARE_GL);
+    } finally { await browser.close(); }
+  };
+  assert.equal(await carries(), false);
+  assert.equal(await carries({ egress: async () => null }), false);
+  assert.equal(await carries({ local: true }), true);
 });

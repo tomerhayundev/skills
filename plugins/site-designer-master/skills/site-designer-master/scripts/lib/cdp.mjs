@@ -6,7 +6,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
-import { findChrome } from './chrome.mjs';
+import { findChrome, SOFTWARE_GL } from './chrome.mjs';
 import { startEgressProxy } from './egress-proxy.mjs';
 
 const PHONE_UA = 'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Mobile Safari/537.36';
@@ -29,6 +29,8 @@ async function portFile(profile, timeoutMs) {
 // the browser's own bypass for this machine is removed, and WebRTC and QUIC, which would not pass the gate, are off.
 // local: our own built site opened from disk may read its own files (a 3D model, a picture drawn into a scene).
 // Never together with egress: a page nobody vetted gets no file access.
+// Only local also gets software GL (a machine without a GPU needs it for WebGL): without egress is not enough, the
+// library capture opens live sites that way.
 export async function openBrowser({ timeoutMs = 20000, egress, local = false } = {}) {
   if (local && egress) throw new Error('a page from outside never gets file access');
   const chrome = findChrome();
@@ -37,7 +39,7 @@ export async function openBrowser({ timeoutMs = 20000, egress, local = false } =
   const gate = egress ? await startEgressProxy(egress) : null;
   const guarded = gate ? [`--proxy-server=http://127.0.0.1:${gate.port}`, '--proxy-bypass-list=<-loopback>', '--force-webrtc-ip-handling-policy=disable_non_proxied_udp', '--disable-quic'] : [];
   const proc = spawn(chrome, ['--headless=new', '--disable-gpu', '--no-first-run', '--no-default-browser-check', '--hide-scrollbars',
-    '--disable-extensions', '--mute-audio', ...guarded, ...(local ? ['--allow-file-access-from-files'] : []), '--remote-debugging-port=0', `--user-data-dir=${profile}`, 'about:blank'], { stdio: 'ignore', windowsHide: true });
+    '--disable-extensions', '--mute-audio', ...guarded, ...(local ? ['--allow-file-access-from-files', SOFTWARE_GL] : []), '--remote-debugging-port=0', `--user-data-dir=${profile}`, 'about:blank'], { stdio: 'ignore', windowsHide: true });
   const ws = new WebSocket(await portFile(profile, timeoutMs));
   await new Promise((resolve, reject) => { ws.onopen = resolve; ws.onerror = () => reject(new Error('Could not reach the browser.')); });
 

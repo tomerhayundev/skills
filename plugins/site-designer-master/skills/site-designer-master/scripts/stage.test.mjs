@@ -92,7 +92,7 @@ test('scene colours come from the brand tokens on the page', { skip }, () => {
 
 // The meter's runs use a virtual clock that never repeats animation frames, so the loop is watched in real time.
 test('drawing runs on screen, stops while the scene is off screen, and resumes when it is back', { skip }, async () => {
-  const b = await openBrowser();
+  const b = await openBrowser({ local: true });
   try {
     const p = await b.open(`${pathToFileURL(page('test-quad')).href}#live`, { width: 800, height: 600, settleMs: 2500 });
     const r = JSON.parse(await p.eval(`new Promise(function (done) {
