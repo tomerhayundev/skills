@@ -1,6 +1,6 @@
 {
   "name": "blender-product-still",
-  "version": "0.6.0",
+  "version": "0.6.1",
   "description": "Studio product stills in Blender: packshots, catalog and hero renders from the client's own file or a builder, lit by surface and checked against real photos. Single-purpose specialist of blender-master, which covers every kind of job.",
   "author": {
     "name": "Tomer Hayun",

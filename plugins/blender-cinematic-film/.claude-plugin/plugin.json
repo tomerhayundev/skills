@@ -1,6 +1,6 @@
 {
   "name": "blender-cinematic-film",
-  "version": "0.6.0",
+  "version": "0.6.1",
   "description": "Short 3D films in Blender with a story: one idea, one place, a shot list with a reason for each shot, one light, and a board before the render. Single-purpose specialist of blender-master, which covers every kind of job.",
   "author": {
     "name": "Tomer Hayun",

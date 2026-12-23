@@ -1,6 +1,6 @@
 {
   "name": "blender-ai-passes",
-  "version": "0.6.0",
+  "version": "0.6.1",
   "description": "Blender passes for image and video models: grey-box previs, depth, clay, normal and mask, with the prompt and a measurement of what came back. Single-purpose specialist of blender-master, which covers every kind of job.",
   "author": {
     "name": "Tomer Hayun",

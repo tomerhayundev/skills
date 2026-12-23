@@ -60,7 +60,7 @@ function readTree(dir) {
   const out = new Map();
   const walk = (d) => {
     for (const e of readdirSync(d, { withFileTypes: true })) {
-      if (e.name === ".git" || e.name === "node_modules" || e.name === ".DS_Store") continue;
+      if (e.name === ".git" || e.name === "node_modules" || e.name === ".DS_Store" || e.name === "__pycache__") continue;
       const p = join(d, e.name);
       if (e.isDirectory()) walk(p);
       else out.set(posix(relative(dir, p)), readFileSync(p));

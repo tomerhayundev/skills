@@ -3,7 +3,7 @@ name: blender-product-still
 description: Use when someone wants one finished studio picture of a product made in Blender or 3D, on a plain or designed backdrop - a packshot, catalog or shop picture, hero render, print picture, or a render of their product's STL, STEP or GLB file, as in "render my bottle on a white background".
 ---
 
-<!-- Generated from blender-master 0.6.0 by scripts/sync.mjs. Do not edit here: change blender-master, then run the sync. fingerprint: dec32ec53fad -->
+<!-- Generated from blender-master 0.6.1 by scripts/sync.mjs. Do not edit here: change blender-master, then run the sync. fingerprint: 1333c9878a02 -->
 
 # Product still in Blender
 

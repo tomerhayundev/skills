@@ -12,7 +12,7 @@ specialists; "specialist" comments become their text. -->
 
 # Blender master
 
-This is version 0.6.0 of the skill. Asked which version is loaded, answer with this line: an installed copy
+This is version 0.6.1 of the skill. Asked which version is loaded, answer with this line: an installed copy
 changes only when it is updated.
 <!-- /master-only -->
 <!-- specialist

@@ -3,7 +3,7 @@ name: blender-web-3d
 description: Use when the deliverable is a 3D file rather than a picture - a GLB or glTF for a website viewer or AR, an STL for 3D printing, FBX, OBJ or USD for a game or other software, or cleaning up a scanned, downloaded or AI-generated 3D model, as in "turn my model into a GLB under 3 MB".
 ---
 
-<!-- Generated from blender-master 0.6.0 by scripts/sync.mjs. Do not edit here: change blender-master, then run the sync. fingerprint: 4efa3cb851a7 -->
+<!-- Generated from blender-master 0.6.1 by scripts/sync.mjs. Do not edit here: change blender-master, then run the sync. fingerprint: 536c25a97c01 -->
 
 # Web and print 3D files in Blender
 

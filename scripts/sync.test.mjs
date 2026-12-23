@@ -182,6 +182,16 @@ test("a hand edit to a specialist stops the sync; --force discards it", () => {
   assert.equal(f.read(file), "# Guide\n\nMaster moved on.\n");
 });
 
+test("Python caches in the master are never shipped or fingerprinted", () => {
+  const f = fixture();
+  f.w("plugins/vid-master/skills/vid-master/scripts/__pycache__/kit.cpython-313.pyc", Buffer.from([0, 1, 2]));
+  assert.deepEqual(sync(f.root, { since: f.base }).errors, []);
+  assert.ok(!f.has("plugins/vid-alpha/skills/vid-alpha/scripts/__pycache__"));
+  rmSync(join(f.root, "plugins/vid-master/skills/vid-master/scripts/__pycache__"), { recursive: true });
+  const r = sync(f.root, { since: f.base });
+  assert.deepEqual([r.errors, r.changes], [[], []], "a clean checkout sees the same fingerprints");
+});
+
 test("CRLF checkouts are not seen as changes", () => {
   const f = fixture();
   sync(f.root, { since: f.base });

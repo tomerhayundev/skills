@@ -3,7 +3,7 @@ name: blender-cinematic-film
 description: Use when someone wants a 3D film made in Blender that tells something over several beats - a story, a commercial with a beginning and an end, a brand or product film with shots and cuts or handheld camera, from a storyboard or a script, as in "make a 15 second film of a morning with our kettle".
 ---
 
-<!-- Generated from blender-master 0.6.0 by scripts/sync.mjs. Do not edit here: change blender-master, then run the sync. fingerprint: 2c0637752ff0 -->
+<!-- Generated from blender-master 0.6.1 by scripts/sync.mjs. Do not edit here: change blender-master, then run the sync. fingerprint: b954be19cf27 -->
 
 # Cinematic film in Blender
 

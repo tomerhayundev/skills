@@ -3,7 +3,7 @@ name: blender-product-reveal
 description: Use when someone wants a short 3D clip that holds something back and then shows it, made in Blender - a product launch, teaser or "coming soon" clip, a reveal from darkness, from a close detail or by assembling its parts, as in "make a teaser that reveals our new lamp".
 ---
 
-<!-- Generated from blender-master 0.6.0 by scripts/sync.mjs. Do not edit here: change blender-master, then run the sync. fingerprint: d15cb67aebd0 -->
+<!-- Generated from blender-master 0.6.1 by scripts/sync.mjs. Do not edit here: change blender-master, then run the sync. fingerprint: 5cf74d08dfea -->
 
 # Product reveal in Blender
 

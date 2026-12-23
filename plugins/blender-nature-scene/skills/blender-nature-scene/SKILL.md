@@ -3,7 +3,7 @@ name: blender-nature-scene
 description: Use when someone wants nature itself built in Blender or 3D, with no product to sell - a forest floor, meadow, plants, rocks, sand, water, snow or weather, or a small creature's view, as in "make a misty autumn forest scene" or "falling snow over a field".
 ---
 
-<!-- Generated from blender-master 0.6.0 by scripts/sync.mjs. Do not edit here: change blender-master, then run the sync. fingerprint: 1be75cee1ad2 -->
+<!-- Generated from blender-master 0.6.1 by scripts/sync.mjs. Do not edit here: change blender-master, then run the sync. fingerprint: 48e5eb9e9066 -->
 
 # Nature scene in Blender
 

@@ -1,6 +1,6 @@
 {
   "name": "blender-web-3d",
-  "version": "0.6.0",
+  "version": "0.6.1",
   "description": "3D files from Blender: GLB and glTF for web and AR, STL for print, FBX for games, and clean-up of rough models, each checked in an empty scene before delivery. Single-purpose specialist of blender-master, which covers every kind of job.",
   "author": {
     "name": "Tomer Hayun",

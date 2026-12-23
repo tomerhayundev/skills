@@ -3,7 +3,7 @@ name: blender-turntable-loop
 description: Use when someone wants a clip that shows a product itself, made in Blender - a turntable or 360 spin, a seamless loop for a shop page or site, a showcase move round it, an exploded view or a cutaway, as in "spin my speaker in a loop" or "show the inside of this pump".
 ---
 
-<!-- Generated from blender-master 0.6.0 by scripts/sync.mjs. Do not edit here: change blender-master, then run the sync. fingerprint: ad9ab9739d15 -->
+<!-- Generated from blender-master 0.6.1 by scripts/sync.mjs. Do not edit here: change blender-master, then run the sync. fingerprint: ec9da5c3fa3b -->
 
 # Turntable, loop and showcase in Blender
 

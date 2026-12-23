@@ -3,7 +3,7 @@ name: blender-render-file
 description: Use when someone already has a finished .blend file and only wants it rendered as it is - to a still, a frame range or a video, with a time estimate first, as in "render this .blend for me" or "how long will this scene take to render".
 ---
 
-<!-- Generated from blender-master 0.6.0 by scripts/sync.mjs. Do not edit here: change blender-master, then run the sync. fingerprint: 1baf1766da03 -->
+<!-- Generated from blender-master 0.6.1 by scripts/sync.mjs. Do not edit here: change blender-master, then run the sync. fingerprint: 451083716c86 -->
 
 # Render a finished file in Blender
 

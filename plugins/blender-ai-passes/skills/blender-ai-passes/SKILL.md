@@ -3,7 +3,7 @@ name: blender-ai-passes
 description: Use when the 3D work feeds an image or video AI model - a grey-box previs to lock camera and timing, depth, clay, normal or mask passes, a control render or first frame for a restyle model, as in "make a blockout my video model can follow" or "give me a depth pass of this shot".
 ---
 
-<!-- Generated from blender-master 0.6.0 by scripts/sync.mjs. Do not edit here: change blender-master, then run the sync. fingerprint: fa81f5ad395c -->
+<!-- Generated from blender-master 0.6.1 by scripts/sync.mjs. Do not edit here: change blender-master, then run the sync. fingerprint: 57cef73723f2 -->
 
 # Passes for AI models in Blender
 
