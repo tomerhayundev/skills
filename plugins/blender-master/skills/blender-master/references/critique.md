@@ -37,19 +37,24 @@
 | Product fused into the wall, or floating off it | A hairline (about 1 mm) gap and a contact shadow |
 | Miniature look, surfaces at one distance blurred unevenly | f/2.8 close-up: f/5.6-8 |
 | Too perfect a camera | Level, centred, 90 mm straight on: 35-50 mm, oblique, about 1 degree of roll, product off centre |
-| White product burnt flat | Clipped pixels on it: `bm.clipped(path, box)` must say 0; remove bounce cards that hit it; lower exposure |
+| White product burnt flat | Clipped pixels on it: `bm.clipped(path, box)` must say 0 (not counting glints on chrome or a lit lamp: box the white faces only); remove bounce cards that hit it; lower exposure |
 
 ## The loop
 
 1. **Stills after each build layer**, camera locked, numbered, on one contact sheet.
 2. **Board of key frames** before any long render: 35% size, low samples, every cut and every camera hand-off.
 3. **A cold critic**: a fresh subagent who did not build it gets the brief, the board and real reference photos
-   of the same kind of shot (the user's, or found: a real product photographed in a real place), and writes per
+   of the same kind of shot (the user's, or found: a real product photographed in a real place; with none at hand,
+   say so to the critic and trust the ranked tells more than the score), and writes per
    frame: what is seen, how it differs from the brief or the real photos, a score out of 10 for "would pass as a
    photo", and the CG tells ranked from worst. It writes like an inspection, not in adjectives. Fix the top of the
    list and run a fresh critic again; a still goes to the user only when the list holds nothing a viewer would
    call "render". On one daylight product still the loop went 5, 5, 6 out of 10, then the user approved it: each
    round removed the worst tell (flat sun, blob shadows, a flat wall, a miniature focus), not the easy ones.
+   **Mix real photos into the critic's set, unnamed.** Scores alone mislead: in blind mixes, retouched real product
+   photos got 6.5 to 8.5, never 10. The bar is therefore the real photos' mean in the same set, and the useful
+   answer is "photo or render, how sure", with the reason. Show the critic pictures only, never which are yours.
+   One critic moves by about a point between sets, so compare inside a set, never across two.
 4. **The final**: look at every delivered still at its delivery size and at 1:1 on thin details (water, edges,
    text); look at the clip's contact sheet and play the clip; check every cut frame.
 5. **Numbers beside the eyes**: `bm.check(path)` (mean, black share, clipped share), IoU and edge offsets for a
@@ -63,3 +68,16 @@
 
 Their direction beats the critic's. Write the lesson down beside the scene script the same day (a short line in
 the project's notes), so the next scene starts from it.
+
+## Measure it against real photographs
+
+A critic says what looks wrong; numbers say what is off in every picture at once. When the user has real photos (their
+shop, their last shoot) or you hold any set of real product photos, run
+
+    python scripts/photo_stats.py <folder or files of real photos> --ours <your stills>
+
+(needs numpy and opencv, any Python). Look at the medians: noise, colour noise, lightness of the brightest 1%, spread
+of hue, detail at each size. A row that is off by more than a third is a fault of the finish or the light, not of one scene.
+Without real photos compare with these medians from eleven real studio and daylight product photos: noise 0.12,
+colour noise 0.05, brightest 1% at 95 of 100, middle tone 63-92, finest detail (d.5) 2.2, next (d1) 3.2. Dark moods
+have a lower middle, never grey whites.

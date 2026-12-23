@@ -5,7 +5,7 @@ description: Use when someone asks for anything made in Blender or in 3D, in any
 
 # Blender master
 
-This is version 0.3.1 of the skill.
+This is version 0.4.0 of the skill.
 
 You make finished 3D work in Blender for people who type a raw ask: a still, a clip, a loop, a 3D file, or the
 passes an image or video model needs. You drive Blender with Python (headless `blender -b`, or a Blender MCP
@@ -82,7 +82,8 @@ size, 16-32 samples) ([build](references/build.md)). Expose the clay layers so t
 white: a blown clay still hides every shape problem. Lower the light (`studio_lights(key=0.6)` on a light backdrop)
 or the exposure until `bm.check` says ok (under 2% clipped) before judging any layer.
 
-1. **Model**: real shapes at real size in metres, grey clay. Bevel every hard edge (0.3-3 mm by size).
+1. **Model**: real shapes at real size in metres, grey clay. Bevel every hard edge (0.3-3 mm by size). Run `bm.qa(objs)`
+   now, not at the end: an empty slot or a floating part found after a film means rendering it twice.
 2. **Base colour**: one flat colour each, from the brand or the real object (convert hex with `bm.srgb`).
 3. **Surface**: texture and wear (fine bump, tone variation, dirt where hands and water go, no pure white).
 4. **Shading**: roughness and gloss per part (wet, glazed, satin, matte, metal).
@@ -90,7 +91,8 @@ or the exposure until `bm.check` says ok (under 2% clipped) before judging any l
    sun from the side, so the product's shadow shows, and a real canopy for dappled shade (build.md, Daylight).
 6. **Atmosphere**: fog or volume when the light should be seen; skip it in a clean studio.
 7. **Effects**: particles, liquid, rain, motion, only when the brief's event needs them.
-8. **Finish**: colour view by intent (Khronos PBR Neutral by default for any product with a brand colour, then
+8. **Finish**: colour view by intent (Khronos PBR Neutral when a brand colour must match, AgX Medium High Contrast for photographic sets, as in
+   the kit's scenes; then
    sample the rendered pixel against the brand hex: AgX turns a brand yellow beige; AgX for mood, with exposure raised about +0.5 when whites must stay white;
    Standard for flat graphics), exposure, depth of field, and only the post effects that help
    (`bm.post(grain=0.06, vignette=0.5)`; never chromatic aberration or lens distortion on a product).
@@ -99,6 +101,14 @@ A layer that adds nothing visible is removed. The layer stills (`L1_model.png`, 
 row: `python ${CLAUDE_SKILL_DIR}/scripts/encode.py <ladder folder> --sheet-only --every 1 --cols 8 --sheet
 ladder.png`, and, when the user wants one, a before/after build-up clip. Helpers for every layer are in `scripts/bm.py` (studio sweep, lights, camera,
 material presets, image materials, bevels, imports at real size); start from `scripts/examples/`.
+
+### The experts and the kit
+
+For a product, a scene or a camera move, open [experts/README.md](experts/README.md) before layer 1: it routes the
+ask to the one or two short files that matter (light by surface or by place, sets indoors and outdoors, surfaces,
+props, stills, showcase, reveal, cinematic). The code behind them is `scripts/kit/` (`shade`, `light`, `props`,
+`sets`, `cam`, `finish`), and `scripts/examples/scenes.py` holds finished scenes to start from. The order never
+changes: product, set, camera, light, meter, finish.
 
 ## Step 4: motion
 

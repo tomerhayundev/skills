@@ -353,7 +353,7 @@
     },
     {
       "name": "blender-master",
-      "description": "Blender from a raw ask: photoreal product stills, loops and clips, web 3D files (GLB) and AI-model passes, built from free CC0 libraries and checked by a cold critic against real photos.",
+      "description": "Blender from a raw ask: photoreal product stills, loops and clips, web 3D files (GLB) and AI-model passes, with expert guides for light, sets, props and camera moves and a ready kit, built from free CC0 libraries and checked by a cold critic against real photos.",
       "source": "./plugins/blender-master",
       "author": {
         "name": "Tomer Hayun",

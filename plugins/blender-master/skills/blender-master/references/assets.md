@@ -28,7 +28,8 @@
    GLB (ai-handoff.md): a grade is a node, which other tools cannot read. Without a library texture,
    `bm.material(name, "walnut_oiled")` or `"wood_light"` gives procedural grain that reads as wood in a turn; it is
    a stand-in, weaker than a real scanned texture at close range.
-   A can, bottle or jar: `bm.lathe` from its profile, then `bm.wrap_label(ob, label.png, z0, height)` prints the
+   A can, bottle or jar: `bm.lathe` from its profile, or a ready `props.bottle(...)` and
+   `props.label(image=...)`, a real paper sheet, from the kit; on a can `bm.wrap_label(ob, label.png, z0, height)` prints the
    label round it without UVs (draw the label image at the body's circumference to height ratio). Invented label
    copy is a placeholder: say so, and swap in the user's real artwork when they have it.
 3. **Blender's own Essentials** library (5.2+ adds online base meshes, materials and HDRIs when internet access

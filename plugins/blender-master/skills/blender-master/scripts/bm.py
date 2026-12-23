@@ -20,9 +20,12 @@ which works the same in Cycles and EEVEE and in every version.
 """
 import math
 import os
+import sys
 
 import bpy
 from mathutils import Matrix, Vector
+
+sys.dont_write_bytecode = True  # the skill folder stays clean
 
 # ---------------------------------------------------------------------------------------------------------------
 # Scene
@@ -194,11 +197,12 @@ def output(path=None, fmt="PNG", rgba=False, depth="8"):
 
 def render_still(path, frame=None, rgba=False):
     """Render one frame to a PNG and return its path."""
+    path = os.path.abspath(path)  # Blender reads a relative path from the .blend, not from here
     sc = bpy.context.scene
     if frame is not None:
         sc.frame_set(frame)
     output(path, rgba=rgba)
-    os.makedirs(os.path.dirname(os.path.abspath(path)) or ".", exist_ok=True)
+    os.makedirs(os.path.dirname(path), exist_ok=True)
     bpy.ops.render.render(write_still=True)
     return path
 
@@ -708,11 +712,12 @@ def shadow_catcher(size=4.0):
     return ob
 
 
-def import_model(path, height=None, name=None, col=None):
+def import_model(path, height=None, name=None, col=None, width=None):
     """Import GLB/GLTF/FBX/OBJ/STL/PLY/USD, join nothing, and return (root, meshes): an empty that holds the whole
     import (move, turn and scale the model through it) and its mesh objects (for bounds, materials, qa). The group
     is put on the floor (z=0), centred on x/y, and scaled so its height is `height` metres when given (generated
-    and library models arrive at any scale: always set the real size)."""
+    and library models arrive at any scale: always set the real size). width: the same by its longest side seen from
+    above, which is the number sellers usually give; tell them the height that follows from it."""
     before = set(bpy.data.objects)
     ext = os.path.splitext(path)[1].lower()
     ops = {
@@ -736,6 +741,8 @@ def import_model(path, height=None, name=None, col=None):
     meshes = [o for o in new if o.type == "MESH"]
     lo, hi, c, size = bounds(meshes)
     k = (height / size.z) if (height and size.z > 0) else 1.0
+    if width and max(size.x, size.y) > 0:
+        k = width / max(size.x, size.y)
     root.scale = (k, k, k)
     bpy.context.view_layer.update()
     lo, hi, c, size = bounds(meshes)
@@ -1424,10 +1431,12 @@ def camera_path(cam, points, target, frames, start=1, ease_ends=True, offset=(0,
     return path
 
 
-def cuts(shots, end=None):
+def cuts(shots, end=None, movers=()):
     """Hard cuts between cameras: shots = [(camera, first_frame), ...] in order. Binds each camera to a timeline
     marker (the way Blender switches the active camera during a render) and sets the scene range from the first
-    shot to `end`. Build each camera's move with camera_path(start=its first frame)."""
+    shot to `end`. Build each camera's move with camera_path(start=its first frame). movers: animated objects that jump
+    to a new place at a cut; without it motion blur smears the jump into a double exposure on the first frame of the
+    shot. Call it after they are keyed. The shutter opens on the frame, so no frame samples back across a cut."""
     sc = bpy.context.scene
     for m in [m for m in sc.timeline_markers if m.name.startswith("cut ")]:
         sc.timeline_markers.remove(m)
@@ -1438,6 +1447,16 @@ def cuts(shots, end=None):
     sc.frame_start = shots[0][1]
     if end:
         sc.frame_end = end
+    sc.render.motion_blur_position = "START"
+    for ob in movers:
+        for fc in fcurves(ob):
+            for _cam, f in shots[1:]:
+                v1, v2 = fc.evaluate(f - 1), fc.evaluate(f - 2)
+                new = fc.evaluate(f)
+                fc.keyframe_points.insert(f, new).interpolation = "LINEAR"
+                fc.keyframe_points.insert(f - 1, v1).interpolation = "LINEAR"
+                fc.keyframe_points.insert(f - 0.01, v1 + (v1 - v2) * 0.99).interpolation = "CONSTANT"
+            fc.update()
     return [(cam.name, f) for cam, f in shots]
 
 
@@ -1606,11 +1625,9 @@ def qa(objs, floor_z=0.0, tol=0.002, round_trip=False):
     errors, warns, stats = [], [], {"tris": 0, "objects": 0}
     meshes = [o for o in objs if o.type == "MESH"]
     lo, hi, c, size = bounds(meshes)
-    if meshes and abs(lo.z - floor_z) > tol:
-        (errors if lo.z > floor_z + tol else warns).append(f"lowest point at z={lo.z:.4f}, floor at {floor_z}: "
-                                                          + ("floats" if lo.z > floor_z else "sinks into the floor"))
     stats["size_m"] = [round(v, 4) for v in size]
     dg = bpy.context.evaluated_depsgraph_get()
+    low = math.inf  # from the real vertices: the box of a tilted object reaches lower than the object
     for o in meshes:
         stats["objects"] += 1
         if any(abs(v - 1) > 1e-4 for v in o.scale):
@@ -1620,6 +1637,7 @@ def qa(objs, floor_z=0.0, tol=0.002, round_trip=False):
         me = o.evaluated_get(dg).to_mesh()
         b = bmesh.new()
         b.from_mesh(me)
+        low = min([low] + [(o.matrix_world @ v.co).z for v in b.verts])
         stats["tris"] += sum(len(f.verts) - 2 for f in b.faces)
         nm = sum(1 for e in b.edges if not e.is_manifold and not e.is_boundary)
         open_ = sum(1 for e in b.edges if e.is_boundary)
@@ -1656,6 +1674,9 @@ def qa(objs, floor_z=0.0, tol=0.002, round_trip=False):
                         for l in nt.links if l.from_node == n)
                     if data_in and img.colorspace_settings.name not in {"Non-Color", "Raw", "Linear Rec.709", "Generic Data"}:
                         errors.append(f"{slot.material.name}: {img.name} feeds a data input but is tagged {img.colorspace_settings.name}")
+    if low < math.inf and abs(low - floor_z) > tol:
+        (errors if low > floor_z else warns).append(f"lowest point at z={low:.4f}, floor at {floor_z}: "
+                                                    + ("floats" if low > floor_z else "sinks into the floor"))
     return {"pass": not errors, "errors": errors, "warnings": warns, "stats": stats}
 
 
@@ -1919,7 +1940,7 @@ def sun_reaches(lamp, points, ignore=()):
         o = Vector(p) + to_sun * 0.001
         while True:
             hit, loc, _n, _i, ob, _m = bpy.context.scene.ray_cast(dg, o, to_sun)
-            if hit and ob.name in ignore:
+            if hit and (ob.name in ignore or not ob.visible_shadow):
                 o = loc + to_sun * 0.0005
                 continue
             break

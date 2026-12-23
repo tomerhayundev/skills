@@ -7,7 +7,7 @@ structuring back to them.
 
 | For | Size | Rate, length | Notes |
 |---|---|---|---|
-| Feed post, still | 1080x1350 (4:5) or 1080x1080 | - | The product fills 60-75% of the frame height |
+| Feed post, still | 1080x1350 (4:5) or 1080x1080 | - | The product fills 60-75% of the frame height alone in a studio, 45-60% in a set |
 | Reel, story, short | 1080x1920 (9:16) | 30 fps, 6-15 s | The subject spans 55-75% of the frame's width (`bm.frame(cam, objs, margin=1.3-1.6)`), a little below the middle; keep text and the subject out of the bottom 20% and top 12% (app chrome); nothing of the subject cut by an edge at any frame of a move |
 | Shop product page, a loop | 1080x1080 (1:1) or 1080x1350 (4:5), as the shop's gallery crops | 30 fps, 6-10 s, seamless | The product spans 60-75% of the width at every angle of the turn (`bm.frame(cam, objs, margin=1.25-1.4, turning=True)`); a light, unclipped background (`bm.check` says ok); an event beyond the turn (an item set in, the light crossing the grain) |
 | Site hero, film, presentation | 1920x1080 (16:9), 3840x2160 for big screens | 24 or 30 fps | A loop for a site: last frame = first frame |
