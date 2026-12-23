@@ -276,3 +276,17 @@ test('the first script of the site is preloaded, at most four files, brand files
   assert.match(fontPreloads('src: url(assets/fonts/own-700-normal.woff2)', 'en'), /own-700-normal/);
   assert.equal(fontPreloads('', 'en'), '');
 });
+
+test('every address of a picture and a model is checked and made relative: srcset, poster, data-model', () => {
+  const out = tmp();
+  const r = buildSite(withScene('<picture><source srcset="/assets/room.svg 640w, /assets/room.svg?v=2 1280w"><img src="/assets/room.svg" alt="" width="1200" height="800"></picture>'
+    + `<video poster="/assets/room.svg"></video><div data-scene="object" data-model="/assets/room.svg">${POSTER}</div><i data-src="/kept/">x</i>`), out);
+  assert.deepEqual(r.errors, []);
+  const html = read(out, 'about/index.html');
+  assert.match(html, /srcset="\.\.\/assets\/room\.svg 640w, \.\.\/assets\/room\.svg\?v=2 1280w"/);
+  assert.match(html, /poster="\.\.\/assets\/room\.svg"/);
+  assert.match(html, /data-model="\.\.\/assets\/room\.svg"/);
+  assert.match(html, /data-src="\/kept\/"/);
+  const bad = buildSite(withScene('<img src="/assets/room.svg" srcset="/assets/room.svg 1x, /assets/gone.svg 2x" alt="">'), tmp());
+  assert.ok(bad.errors.some((e) => /gone\.svg does not resolve/.test(e)), bad.errors.join('\n'));
+});

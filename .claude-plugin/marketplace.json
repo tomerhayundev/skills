@@ -312,7 +312,7 @@
     },
     {
       "name": "site-designer-master",
-      "description": "Designs and builds a complete local website (structure, copy, states, motion, Hebrew/RTL) from real designs the owner picks in a local gallery, checked in a real browser.",
+      "description": "Designs and builds a complete local website (structure, copy, states, motion, product pictures kept as one set, Hebrew/RTL) from real designs the owner picks in a local gallery, checked in a real browser.",
       "source": "./plugins/site-designer-master",
       "author": {
         "name": "Tomer Hayun",

@@ -171,13 +171,16 @@ export function buildSite(srcDir, outDir, opts = {}) {
       errors.push(...sceneErrors(html, knownScenes, job.file));
       html = html.replace('</head>', '<script src="/three/stage.js" defer></script>\n</head>');
     }
-    html = html.replace(/\b(href|src)="(\/[^"]*)"/g, (m, attr, url) => {
-      if (SKIP.test(url)) return m;
+    const local = (url) => {
+      if (!url.startsWith('/') || SKIP.test(url)) return url;
       if (!resolves(url, pagePaths, outDir)) errors.push(`${job.file}: ${url} does not resolve to a built page`);
-      if (!job.rewrite) return m;
-      const rel = '../'.repeat(depthOf(page.path)) + url.slice(1);
-      return `${attr}="${rel || './'}"`;
-    });
+      return job.rewrite ? ('../'.repeat(depthOf(page.path)) + url.slice(1)) || './' : url;
+    };
+    // The lookbehind keeps data-src and the like, which belong to a page's own script, as they were written.
+    html = html.replace(/(?<![\w-])(href|src|poster|data-model)="(\/[^"]*)"/g, (m, attr, url) => `${attr}="${local(url)}"`)
+      // srcset and imagesrcset: a comma-separated list, each an address and an optional size.
+      .replace(/(?<![\w-])(srcset|imagesrcset)="([^"]*)"/g, (m, attr, list) => (/data:/i.test(list) ? m
+        : `${attr}="${list.split(/,\s+|,(?=\/)/).map((c) => c.trim().replace(/^\S+/, local)).filter(Boolean).join(', ')}"`));
     const target = path.join(outDir, job.out);
     fs.mkdirSync(path.dirname(target), { recursive: true });
     fs.writeFileSync(target, html);

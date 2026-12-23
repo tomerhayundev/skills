@@ -11,7 +11,7 @@ business's photograph in its place. If the photograph page is as good, the photo
 Ordinary is a no: a scene that is fine, tidy or "not bad" is removed.
 
 **Nothing is drawn by hand.** The skill never models a product, a food, a plant, a person or any other real thing
-in code: a drawn stand-in reads as a toy next to the real thing (a test loaf, drawn four times, still read as a
+in code (rendering the business's own 3D file is not drawing: [product pictures](product-pictures.md)): a drawn stand-in reads as a toy next to the real thing (a test loaf, drawn four times, still read as a
 glazed bun). 3D comes only from the kit's recipes, and a product only from the business's own 3D model.
 
 ## When a scene belongs
@@ -39,7 +39,8 @@ Fill these in the brief's `scene` before writing the markup. Every line comes fr
 | Line | Rule |
 | --- | --- |
 | Palette | The world is in token colours (`data-colors` names them): the scene's ground is the page's ground, one accent at most. A real product keeps its own colours and materials, from its model. |
-| Light | The kit lights `object` with a soft studio environment and one key light with a soft shadow, and keeps the colours true; nothing is lit by default. |
+| Light | The kit lights `object` by its surface: metal gets dark walls and bright panels to mirror, gloss one large fading softbox, matte a broad light from the side, glass a pale field with dark edges. It reads the finish from the model's materials; look at the poster, and name it with `data-finish` when it chose wrong. Colours stay true. A product with glass needs a plain page colour behind the scene, never a picture or a gradient. |
+| Contact | The product stands on the page's ground with a dark contact line and a soft shadow that ends before the canvas does. A product that floats, or a shadow cut by the canvas edge, is a fault. |
 | Motion | One idea, slow: an idle turn, or the scene following the scroll. Eased, never bouncing. The pointer tilts or bends a little, it never steers. |
 | Finish | Restraint: no glow, no stacked effects, nothing behind words people read. |
 
@@ -53,6 +54,7 @@ Fill these in the brief's `scene` before writing the markup. Every line comes fr
 | Glow on everything, particles behind the headline | one effect, behind nothing anyone reads |
 | Mouse parallax on every element, scroll that takes over the page | one gentle response in one place; native scroll always |
 | A spinner before anything shows | the poster first, the scene fades in over it |
+| A metal or glossy product that looks like grey plastic | something to mirror: `data-finish`, and real roughness and metalness in the model |
 | Stock 3D shown as if it were the business's product | only the business's own model |
 
 ## The kit
@@ -84,7 +86,7 @@ The stage does the parts every build used to get wrong:
 
 | Recipe | Library | Attributes |
 | --- | --- | --- |
-| `object` | three.js | `data-model` the business's own .glb (plain glTF binary, no Draco or meshopt compression, at most 1.5 MB, textures at most 2048 px; required); `data-motion` idle, scroll, still |
+| `object` | three.js | `data-model` the business's own .glb (plain glTF binary, no Draco or meshopt compression, at most 1.5 MB, textures at most 2048 px; required); `data-finish` metal, gloss, matte or glass, only to correct what the kit read; `data-motion` idle, scroll, still |
 | `points` | three.js | `data-points` real places as "lat,lon;lat,lon" from the brief; `data-count`; `data-colors` dots then places; `data-motion` |
 | `ripple` | none (one shader) | `data-strength`; the photograph must be the site's own file (served; from disk it stays a still photograph) |
 
@@ -112,4 +114,5 @@ it meets the same bar. The skill does not write one.
 The meter's browser draws one frame of each scene, not the loop. The walk checks the rest by hand in a real
 browser: the scene fades in over the poster without a jump, it moves slowly and the pointer response is gentle, it
 stops when scrolled away and resumes, it fits a phone with the words still readable beside it, and the bar above
-holds: the page is clearly better with it than with the photograph.
+holds: the page is clearly better with it than with the photograph. Stills from the same model are often the better
+use of it: compare the scene with those too.

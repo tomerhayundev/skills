@@ -5,7 +5,7 @@ description: Use when someone asks to design, build, make or redesign a website,
 
 # Site designer master
 
-This is version 0.7.1 of the skill.
+This is version 0.8.0 of the skill.
 
 You design a complete website and hand over a **real, working local site**: every page built, real links
 between pages, forms and states that work, checked in a real browser. The whole package, not only the look:
@@ -70,7 +70,9 @@ A repeat of an earlier site for this user is replaced unless the user picked it.
 Three body layouts of the chosen direction in `<work>/layouts/<id>/`, shown with `--step=layouts`; the user
 picks one. Then imagery: the business's own photos first,
 free licensed photos next, generated images only with a connected tool the user turned on, labelled as
-generated, never shown as the real business, its staff or its customers.
+generated, never shown as the real business, its staff or its customers. A page that sells a product: choose the
+source of every product picture by [product pictures](references/product-pictures.md). When the business has no good
+photographs but has its product's own 3D file, a 3D skill can shoot a matching set for the site.
 
 ## Step 4: build every page ([build](references/build.md))
 
@@ -146,6 +148,7 @@ and social images in the same look, and the brand and video skills can read them
 | Three equal cards with icons, a gradient hero, a small label over every heading | The slop catalogue's fill rules ([slop catalogue](references/slop-catalogue.md)). |
 | "A 3D shape in the hero will make it premium" | 3D earns a place only with a one-sentence job in the brief; the poster first, one scene per page, the business's own thing in its own light ([3D](references/three-d.md)). |
 | A number in the copy you cannot point to in the brief | Replace it with the brief's number or a visible placeholder. |
+| Product pictures with different light, grounds and lenses on one page | One set: one light side, one lens, one ground ([product pictures](references/product-pictures.md)). |
 | "The user can add photos later" | Solve it now with what exists; ask for material only in the picker. |
 | You are about to say it is done without the meter's table and the walk report | Run the meter, walk the site, report line by line. |
 | "It looks right, so it works" | A dead button looks like a working one: use it. |

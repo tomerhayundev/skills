@@ -173,3 +173,14 @@ test('an object scene whose model is missing gives the poster back, never an emp
   assert.equal(r.canvas, false);
   assert.equal(r.posterShown, true);
 });
+
+test('the light follows the finish of the model, and data-finish corrects it', { skip }, () => {
+  const lit = (attrs) => {
+    const file = page('object', { attrs: ` data-model="box.glb"${attrs}`, one: true });
+    fs.writeFileSync(file, fs.readFileSync(file, 'utf8').replace('var out = {', "var out = { litAs: el.getAttribute('data-lit-as'),"));
+    return run(file);
+  };
+  assert.equal(lit('').litAs, 'matte', 'the fixture is not metal and is rough');
+  assert.equal(lit(' data-finish="metal"').litAs, 'metal');
+  assert.equal(lit(' data-finish="shiny"').litAs, 'matte', 'an unknown word falls back to what the model says');
+});

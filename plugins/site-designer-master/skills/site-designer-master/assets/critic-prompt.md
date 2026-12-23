@@ -75,6 +75,14 @@ place? Fine, tidy or "not bad" is a no, and the fix is "replace the scene with t
 code to stand for a real thing (a product, a food, a plant) is a no. A page whose only idea is the scene fails the
 5-second test.
 
+## 3d. The product pictures
+
+When the site sells or shows a product, look at its pictures as one set. Does the light come from the same side, at the
+same softness? Do the products share a size, a ground and a lens, or does each come from another shoot? Does a picture
+sit in a box of a slightly different colour than the page? Does any product float, or have a label that cannot be
+read? For each large picture write "photo" or "render" and what gave it away: a picture a buyer would call fake is a
+finding, and the fix is to show it smaller, make it again, or use a photograph.
+
 ## 4. Premium is evidence
 
 Pretty gets a site chosen; evidence that it was cared for makes it feel worth more. Look for it:

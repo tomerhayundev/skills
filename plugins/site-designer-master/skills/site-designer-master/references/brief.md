@@ -29,6 +29,7 @@ the critic reads it.
 | `brandFonts` | The brand's own faces, exempt from the overused list; their files go in the source folder with what the licence covers (`source: "brand"` in tokens.json) | |
 | `redesign` | `{ "mode": "keep" or "rethink", "source": "<url>" }` when it is a redesign | |
 | `scene` | Only when a page earns 3D ([3D](three-d.md)): the page, the recipe, the one-sentence job, and the art direction (world, palette, light, material, motion, finish) | `{ "page": "/delivery/", "recipe": "points", "job": "shows the four towns the bakery delivers to, so a visitor sees at once whether they are in", "places": "from facts" }` |
+| `productPictures` | Only when the page shows a product: the source of each picture (photograph, or rendered from the business's own file), the shot list, and the light side, lens and ground they share ([product pictures](product-pictures.md)) | `{ "source": "rendered from the maker's file", "light": "soft, from the left", "ground": "surface", "approved": false }` |
 | `picks` | Filled by the picker: what the user marked and what they liked about each | |
 
 ## How to fill it

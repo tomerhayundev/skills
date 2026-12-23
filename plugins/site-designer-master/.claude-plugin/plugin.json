@@ -1,7 +1,7 @@
 {
   "name": "site-designer-master",
-  "version": "0.7.1",
-  "description": "Designs and builds a complete local website (structure, copy, states, motion, Hebrew/RTL) from real designs the owner picks in a local gallery, checked in a real browser.",
+  "version": "0.8.0",
+  "description": "Designs and builds a complete local website (structure, copy, states, motion, product pictures kept as one set, Hebrew/RTL) from real designs the owner picks in a local gallery, checked in a real browser.",
   "author": {
     "name": "Tomer Hayun",
     "url": "https://github.com/tomerhayundev"
