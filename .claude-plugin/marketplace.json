@@ -1,7 +1,7 @@
 {
   "$schema": "https://anthropic.com/claude-code/marketplace.schema.json",
   "name": "tomerhayundev-skills",
-  "description": "Claude Code plugins and skills by Tomer Hayun: the Remotion video family (one master skill for every kind of video, plus single-purpose specialists generated from it), skill publishing, and visual verification.",
+  "description": "Claude Code plugins and skills by Tomer Hayun: the Remotion video family (one master skill for every kind of video, plus single-purpose specialists generated from it), the Blender family (built the same way), skill publishing, and visual verification.",
   "owner": {
     "name": "Tomer Hayun",
     "url": "https://github.com/tomerhayundev"
@@ -352,6 +352,256 @@
         "cc0-assets"
       ],
       "homepage": "https://github.com/tomerhayundev/skills/tree/main/plugins/blender-master",
+      "license": "CC-BY-ND-4.0"
+    },
+    {
+      "name": "blender-product-still",
+      "description": "Studio product stills in Blender: packshots, catalog and hero renders from the client's own file or a builder, lit by surface and checked against real photos. Single-purpose specialist of blender-master, which covers every kind of job.",
+      "source": "./plugins/blender-product-still",
+      "author": {
+        "name": "Tomer Hayun",
+        "url": "https://github.com/tomerhayundev"
+      },
+      "category": "development",
+      "keywords": [
+        "blender",
+        "3d",
+        "render",
+        "product-shot",
+        "animation",
+        "cycles",
+        "glb",
+        "ai-video",
+        "depth-pass",
+        "cc0-assets",
+        "product-still"
+      ],
+      "homepage": "https://github.com/tomerhayundev/skills/tree/main/plugins/blender-product-still",
+      "license": "CC-BY-ND-4.0"
+    },
+    {
+      "name": "blender-product-scene",
+      "description": "A product in a place, built in Blender: table, window, door, bathroom or outdoors, with one light that explains itself, real contact and a surround the user picks. Single-purpose specialist of blender-master, which covers every kind of job.",
+      "source": "./plugins/blender-product-scene",
+      "author": {
+        "name": "Tomer Hayun",
+        "url": "https://github.com/tomerhayundev"
+      },
+      "category": "development",
+      "keywords": [
+        "blender",
+        "3d",
+        "render",
+        "product-shot",
+        "animation",
+        "cycles",
+        "glb",
+        "ai-video",
+        "depth-pass",
+        "cc0-assets",
+        "product-scene"
+      ],
+      "homepage": "https://github.com/tomerhayundev/skills/tree/main/plugins/blender-product-scene",
+      "license": "CC-BY-ND-4.0"
+    },
+    {
+      "name": "blender-product-reveal",
+      "description": "Launch, teaser and reveal clips in Blender: one withheld thing, one idea in one place and light, the move that gives it, then a hold. Single-purpose specialist of blender-master, which covers every kind of job.",
+      "source": "./plugins/blender-product-reveal",
+      "author": {
+        "name": "Tomer Hayun",
+        "url": "https://github.com/tomerhayundev"
+      },
+      "category": "development",
+      "keywords": [
+        "blender",
+        "3d",
+        "render",
+        "product-shot",
+        "animation",
+        "cycles",
+        "glb",
+        "ai-video",
+        "depth-pass",
+        "cc0-assets",
+        "product-reveal"
+      ],
+      "homepage": "https://github.com/tomerhayundev/skills/tree/main/plugins/blender-product-reveal",
+      "license": "CC-BY-ND-4.0"
+    },
+    {
+      "name": "blender-turntable-loop",
+      "description": "Showcase clips in Blender: turntables and seamless loops with an event beyond the turn, exploded views and cutaways, framed for the whole move. Single-purpose specialist of blender-master, which covers every kind of job.",
+      "source": "./plugins/blender-turntable-loop",
+      "author": {
+        "name": "Tomer Hayun",
+        "url": "https://github.com/tomerhayundev"
+      },
+      "category": "development",
+      "keywords": [
+        "blender",
+        "3d",
+        "render",
+        "product-shot",
+        "animation",
+        "cycles",
+        "glb",
+        "ai-video",
+        "depth-pass",
+        "cc0-assets",
+        "turntable-loop"
+      ],
+      "homepage": "https://github.com/tomerhayundev/skills/tree/main/plugins/blender-turntable-loop",
+      "license": "CC-BY-ND-4.0"
+    },
+    {
+      "name": "blender-cinematic-film",
+      "description": "Short 3D films in Blender with a story: one idea, one place, a shot list with a reason for each shot, one light, and a board before the render. Single-purpose specialist of blender-master, which covers every kind of job.",
+      "source": "./plugins/blender-cinematic-film",
+      "author": {
+        "name": "Tomer Hayun",
+        "url": "https://github.com/tomerhayundev"
+      },
+      "category": "development",
+      "keywords": [
+        "blender",
+        "3d",
+        "render",
+        "product-shot",
+        "animation",
+        "cycles",
+        "glb",
+        "ai-video",
+        "depth-pass",
+        "cc0-assets",
+        "cinematic-film"
+      ],
+      "homepage": "https://github.com/tomerhayundev/skills/tree/main/plugins/blender-cinematic-film",
+      "license": "CC-BY-ND-4.0"
+    },
+    {
+      "name": "blender-interior",
+      "description": "Rooms and furniture in Blender: a room corner or a piece of furniture at real size, sun through a window, scanned surfaces, or your own room rebuilt from a photo. Single-purpose specialist of blender-master, which covers every kind of job.",
+      "source": "./plugins/blender-interior",
+      "author": {
+        "name": "Tomer Hayun",
+        "url": "https://github.com/tomerhayundev"
+      },
+      "category": "development",
+      "keywords": [
+        "blender",
+        "3d",
+        "render",
+        "product-shot",
+        "animation",
+        "cycles",
+        "glb",
+        "ai-video",
+        "depth-pass",
+        "cc0-assets",
+        "interior"
+      ],
+      "homepage": "https://github.com/tomerhayundev/skills/tree/main/plugins/blender-interior",
+      "license": "CC-BY-ND-4.0"
+    },
+    {
+      "name": "blender-nature-scene",
+      "description": "Nature in Blender at ground level: forest floor, meadow, rocks, sand, water, snow and wind, with low side sun and layered cover. Single-purpose specialist of blender-master, which covers every kind of job.",
+      "source": "./plugins/blender-nature-scene",
+      "author": {
+        "name": "Tomer Hayun",
+        "url": "https://github.com/tomerhayundev"
+      },
+      "category": "development",
+      "keywords": [
+        "blender",
+        "3d",
+        "render",
+        "product-shot",
+        "animation",
+        "cycles",
+        "glb",
+        "ai-video",
+        "depth-pass",
+        "cc0-assets",
+        "nature-scene"
+      ],
+      "homepage": "https://github.com/tomerhayundev/skills/tree/main/plugins/blender-nature-scene",
+      "license": "CC-BY-ND-4.0"
+    },
+    {
+      "name": "blender-web-3d",
+      "description": "3D files from Blender: GLB and glTF for web and AR, STL for print, FBX for games, and clean-up of rough models, each checked in an empty scene before delivery. Single-purpose specialist of blender-master, which covers every kind of job.",
+      "source": "./plugins/blender-web-3d",
+      "author": {
+        "name": "Tomer Hayun",
+        "url": "https://github.com/tomerhayundev"
+      },
+      "category": "development",
+      "keywords": [
+        "blender",
+        "3d",
+        "render",
+        "product-shot",
+        "animation",
+        "cycles",
+        "glb",
+        "ai-video",
+        "depth-pass",
+        "cc0-assets",
+        "web-3d"
+      ],
+      "homepage": "https://github.com/tomerhayundev/skills/tree/main/plugins/blender-web-3d",
+      "license": "CC-BY-ND-4.0"
+    },
+    {
+      "name": "blender-ai-passes",
+      "description": "Blender passes for image and video models: grey-box previs, depth, clay, normal and mask, with the prompt and a measurement of what came back. Single-purpose specialist of blender-master, which covers every kind of job.",
+      "source": "./plugins/blender-ai-passes",
+      "author": {
+        "name": "Tomer Hayun",
+        "url": "https://github.com/tomerhayundev"
+      },
+      "category": "development",
+      "keywords": [
+        "blender",
+        "3d",
+        "render",
+        "product-shot",
+        "animation",
+        "cycles",
+        "glb",
+        "ai-video",
+        "depth-pass",
+        "cc0-assets",
+        "ai-passes"
+      ],
+      "homepage": "https://github.com/tomerhayundev/skills/tree/main/plugins/blender-ai-passes",
+      "license": "CC-BY-ND-4.0"
+    },
+    {
+      "name": "blender-render-file",
+      "description": "Renders a finished .blend as it is: audit first, a timed test frame and an estimate, then the job, never saving over the file. Single-purpose specialist of blender-master, which covers every kind of job.",
+      "source": "./plugins/blender-render-file",
+      "author": {
+        "name": "Tomer Hayun",
+        "url": "https://github.com/tomerhayundev"
+      },
+      "category": "development",
+      "keywords": [
+        "blender",
+        "3d",
+        "render",
+        "product-shot",
+        "animation",
+        "cycles",
+        "glb",
+        "ai-video",
+        "depth-pass",
+        "cc0-assets",
+        "render-file"
+      ],
+      "homepage": "https://github.com/tomerhayundev/skills/tree/main/plugins/blender-render-file",
       "license": "CC-BY-ND-4.0"
     }
   ],

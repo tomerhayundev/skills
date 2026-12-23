@@ -66,6 +66,19 @@ function fixture() {
   return { root, base, read: (p) => readFileSync(join(root, p), "utf8"), w, has: (p) => existsSync(join(root, p)) };
 }
 
+test("a master can name its modules; without a name they are formats", () => {
+  const f = fixture();
+  const md = "plugins/vid-master/skills/vid-master/SKILL.md";
+  const described = () => JSON.parse(f.read("plugins/vid-alpha/.claude-plugin/plugin.json")).description;
+  assert.deepEqual(sync(f.root, { since: f.base }).errors, []);
+  assert.match(described(), /which covers every format\.$/);
+  f.w(md, f.read(md).replace("<!-- master-only -->\n", "<!-- master-only -->\n<!-- family-noun: kind of job -->\n"));
+  assert.deepEqual(sync(f.root, { since: f.base }).errors, []);
+  assert.match(described(), /which covers every kind of job\.$/);
+  assert.match(f.read("README.md"), /every kind of job in one skill/);
+  assert.doesNotMatch(f.read("plugins/vid-alpha/skills/vid-alpha/SKILL.md"), /family-noun/);
+});
+
 test("generates each specialist from the master", () => {
   const f = fixture();
   const r = sync(f.root, { since: f.base });

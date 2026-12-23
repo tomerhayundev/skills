@@ -1,0 +1,24 @@
+{
+  "name": "blender-product-still",
+  "version": "0.5.0",
+  "description": "Studio product stills in Blender: packshots, catalog and hero renders from the client's own file or a builder, lit by surface and checked against real photos. Single-purpose specialist of blender-master, which covers every kind of job.",
+  "author": {
+    "name": "Tomer Hayun",
+    "url": "https://github.com/tomerhayundev"
+  },
+  "homepage": "https://github.com/tomerhayundev/skills/tree/main/plugins/blender-product-still",
+  "license": "CC-BY-ND-4.0",
+  "keywords": [
+    "blender",
+    "3d",
+    "render",
+    "product-shot",
+    "animation",
+    "cycles",
+    "glb",
+    "ai-video",
+    "depth-pass",
+    "cc0-assets",
+    "product-still"
+  ]
+}

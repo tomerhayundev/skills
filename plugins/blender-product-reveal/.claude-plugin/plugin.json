@@ -1,0 +1,24 @@
+{
+  "name": "blender-product-reveal",
+  "version": "0.5.0",
+  "description": "Launch, teaser and reveal clips in Blender: one withheld thing, one idea in one place and light, the move that gives it, then a hold. Single-purpose specialist of blender-master, which covers every kind of job.",
+  "author": {
+    "name": "Tomer Hayun",
+    "url": "https://github.com/tomerhayundev"
+  },
+  "homepage": "https://github.com/tomerhayundev/skills/tree/main/plugins/blender-product-reveal",
+  "license": "CC-BY-ND-4.0",
+  "keywords": [
+    "blender",
+    "3d",
+    "render",
+    "product-shot",
+    "animation",
+    "cycles",
+    "glb",
+    "ai-video",
+    "depth-pass",
+    "cc0-assets",
+    "product-reveal"
+  ]
+}

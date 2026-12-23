@@ -12,6 +12,7 @@
 <p align="center">
   <a href="#quick-start"><b>Quick start</b></a> &nbsp;·&nbsp;
   <a href="#remotion-video"><b>Remotion video</b></a> &nbsp;·&nbsp;
+  <a href="#blender-and-3d"><b>Blender and 3D</b></a> &nbsp;·&nbsp;
   <a href="#more-skills"><b>More skills</b></a> &nbsp;·&nbsp;
   <a href="#how-this-repo-is-kept"><b>How it's kept</b></a>
 </p>
@@ -157,6 +158,77 @@ flowchart TB
 > to the new name when the catalog updates; then install it once (updating the old name reports "not
 > found"): `claude plugin install remotion-video-promo@tomerhayundev-skills`
 
+## Blender and 3D
+
+One master skill for finished 3D work in Blender, and ten specialists broken out of it.
+
+<table>
+<tr>
+<td>
+
+<img alt="MASTER: every kind of job in one skill" src="https://img.shields.io/badge/%E2%AD%90%20MASTER-every%20kind%20of%20job%20in%20one%20skill-6d4aff?style=for-the-badge&labelColor=3b1fb8">
+
+### [blender-master](plugins/blender-master/skills/blender-master/SKILL.md)
+
+**Blender from a raw ask.** Say "make a 3D video of my product" and it writes the brief, builds, looks
+at every render and hands over finished files.
+
+- **Renders meant to pass as photos.** Real sizes, scanned surfaces, light with a direction, a
+  photographer's camera, built in layers with a render after each.
+- **Experts and a kit.** Short guides for light by surface and place, sets, props and camera moves, with
+  ready code behind them and finished example scenes to start from.
+- **Looked at, not assumed.** Number checks on every model and picture, and a cold critic comparing
+  against real photos.
+- **Every kind of job.** Stills, products in a place, reveals, loops, films, rooms, nature, web and print
+  3D files, passes for image and video models, and rendering a finished file.
+- **Yours, on your machine.** The user's own files and free CC0 libraries; no account or key.
+
+```bash
+claude plugin install blender-master@tomerhayundev-skills
+```
+
+</td>
+</tr>
+</table>
+
+### The specialists: one kind of job each
+
+Each specialist is the master broken out for a single kind of job, with the same ways of working, kit and
+checks. They are **generated from the master**, so every improvement to it reaches all of them. Install
+the master for everything, or only the specialists you need; with the master installed you need none of them.
+
+<!-- family:blender-master -->
+```mermaid
+flowchart TB
+  master(["&#11088; THE MASTER<br/>blender-master<br/>every kind of job in one skill"]):::master
+  subgraph full["Specialists"]
+    direction LR
+    s0["Product still"]:::spec ~~~ s1["Product in a place"]:::spec ~~~ s2["Product reveal"]:::spec ~~~ s3["Turntable, loop and showcase"]:::spec
+    s4["Cinematic film"]:::spec ~~~ s5["Interior and furniture"]:::spec ~~~ s6["Nature scene"]:::spec ~~~ s7["Web and print 3D files"]:::spec
+    s8["Passes for AI models"]:::spec ~~~ s9["Render a finished file"]:::spec
+  end
+  master ==> full
+  classDef master fill:#6d4aff,stroke:#4a2fd1,stroke-width:3px,color:#ffffff,font-weight:bold
+  classDef spec fill:#ece7ff,stroke:#6d4aff,stroke-width:1.5px,color:#2b1d70
+  classDef early fill:#f7f5ff,stroke:#8f7bff,stroke-width:1.5px,stroke-dasharray:5 4,color:#4a3a9a
+  style full fill:transparent,stroke:#6d4aff
+  linkStyle 7 stroke:#6d4aff,stroke-width:2.5px
+```
+
+| Specialist | What it does | Install |
+| --- | --- | --- |
+| [blender-product-still](plugins/blender-product-still/skills/blender-product-still/SKILL.md) | Studio product stills in Blender: packshots, catalog and hero renders from the client's own file or a builder, lit by surface and checked against real photos. | `claude plugin install blender-product-still@tomerhayundev-skills` |
+| [blender-product-scene](plugins/blender-product-scene/skills/blender-product-scene/SKILL.md) | A product in a place, built in Blender: table, window, door, bathroom or outdoors, with one light that explains itself, real contact and a surround the user picks. | `claude plugin install blender-product-scene@tomerhayundev-skills` |
+| [blender-product-reveal](plugins/blender-product-reveal/skills/blender-product-reveal/SKILL.md) | Launch, teaser and reveal clips in Blender: one withheld thing, one idea in one place and light, the move that gives it, then a hold. | `claude plugin install blender-product-reveal@tomerhayundev-skills` |
+| [blender-turntable-loop](plugins/blender-turntable-loop/skills/blender-turntable-loop/SKILL.md) | Showcase clips in Blender: turntables and seamless loops with an event beyond the turn, exploded views and cutaways, framed for the whole move. | `claude plugin install blender-turntable-loop@tomerhayundev-skills` |
+| [blender-cinematic-film](plugins/blender-cinematic-film/skills/blender-cinematic-film/SKILL.md) | Short 3D films in Blender with a story: one idea, one place, a shot list with a reason for each shot, one light, and a board before the render. | `claude plugin install blender-cinematic-film@tomerhayundev-skills` |
+| [blender-interior](plugins/blender-interior/skills/blender-interior/SKILL.md) | Rooms and furniture in Blender: a room corner or a piece of furniture at real size, sun through a window, scanned surfaces, or your own room rebuilt from a photo. | `claude plugin install blender-interior@tomerhayundev-skills` |
+| [blender-nature-scene](plugins/blender-nature-scene/skills/blender-nature-scene/SKILL.md) | Nature in Blender at ground level: forest floor, meadow, rocks, sand, water, snow and wind, with low side sun and layered cover. | `claude plugin install blender-nature-scene@tomerhayundev-skills` |
+| [blender-web-3d](plugins/blender-web-3d/skills/blender-web-3d/SKILL.md) | 3D files from Blender: GLB and glTF for web and AR, STL for print, FBX for games, and clean-up of rough models, each checked in an empty scene before delivery. | `claude plugin install blender-web-3d@tomerhayundev-skills` |
+| [blender-ai-passes](plugins/blender-ai-passes/skills/blender-ai-passes/SKILL.md) | Blender passes for image and video models: grey-box previs, depth, clay, normal and mask, with the prompt and a measurement of what came back. | `claude plugin install blender-ai-passes@tomerhayundev-skills` |
+| [blender-render-file](plugins/blender-render-file/skills/blender-render-file/SKILL.md) | Renders a finished .blend as it is: audit first, a timed test frame and an estimate, then the job, never saving over the file. | `claude plugin install blender-render-file@tomerhayundev-skills` |
+<!-- /family:blender-master -->
+
 ## More skills
 
 | Skill | What it does | Install |
@@ -167,7 +239,6 @@ flowchart TB
 | [brand-identity-master](plugins/brand-identity-master/skills/brand-identity-master/SKILL.md) | Turns a logo into a visual identity: it reads the logo's real colours and shape and the brand's own words, picks one of six design directions, and writes a validated brand file (palette, fonts, logo rules, voice) plus a premium brand identity board rendered from HTML. The logo is never redrawn, no fact is invented, and no image model or API key is needed. | `claude plugin install brand-identity-master@tomerhayundev-skills` |
 | [site-designer-master](plugins/site-designer-master/skills/site-designer-master/SKILL.md) | Designs and builds a complete local website (structure, copy, states, motion, product pictures kept as one set, Hebrew/RTL) from real designs the owner picks in a local gallery, checked in a real browser. | `claude plugin install site-designer-master@tomerhayundev-skills` |
 | [video-study](plugins/video-study/skills/video-study/SKILL.md) | Studies a video properly: the full transcript and a frame every 4 seconds as contact sheets, compared before any conclusion, then notes that end with candidates for the owner. Needs a browser the agent can drive (browser route); ffmpeg and Python with Pillow are optional (file route). | `claude plugin install video-study@tomerhayundev-skills` |
-| [blender-master](plugins/blender-master/skills/blender-master/SKILL.md) | Blender from a raw ask: photoreal product stills, loops and clips, web 3D files (GLB) and AI-model passes, with expert guides for light, sets, props and camera moves and a ready kit, built from free CC0 libraries and checked by a cold critic against real photos. | `claude plugin install blender-master@tomerhayundev-skills` |
 <!-- /catalog -->
 
 ## The sources library

@@ -1,0 +1,24 @@
+{
+  "name": "blender-render-file",
+  "version": "0.5.0",
+  "description": "Renders a finished .blend as it is: audit first, a timed test frame and an estimate, then the job, never saving over the file. Single-purpose specialist of blender-master, which covers every kind of job.",
+  "author": {
+    "name": "Tomer Hayun",
+    "url": "https://github.com/tomerhayundev"
+  },
+  "homepage": "https://github.com/tomerhayundev/skills/tree/main/plugins/blender-render-file",
+  "license": "CC-BY-ND-4.0",
+  "keywords": [
+    "blender",
+    "3d",
+    "render",
+    "product-shot",
+    "animation",
+    "cycles",
+    "glb",
+    "ai-video",
+    "depth-pass",
+    "cc0-assets",
+    "render-file"
+  ]
+}

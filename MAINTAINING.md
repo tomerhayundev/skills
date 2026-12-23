@@ -40,6 +40,7 @@ written here in the same commit.
 .claude-plugin/marketplace.json            the catalog; renames lives here too
 plugins/<name>/                            one plugin per entry
 plugins/remotion-video-<format>/           specialists, generated from remotion-video-master
+plugins/blender-<job>/                     specialists, generated from blender-master
 archive/<name>/                            retired plugins, out of the catalog
 scripts/sync.mjs                           versions, specialists, catalog entries, README family tables
 scripts/sync.test.mjs                      its tests
@@ -63,10 +64,18 @@ markers; then "More skills", one table row per plugin. The banner is `.github/re
 
 ## Families: a master and its specialists
 
-`remotion-video-master` is a **master**: one skill that covers every kind of Remotion video, with one
-module per kind in `formats/<id>/FORMAT.md`. Each module is also published on its own as a
-**specialist**, `remotion-video-<id>`, for users who want one kind only. `node scripts/sync.mjs`
-builds every specialist from the master:
+A **master** is one skill that covers a whole subject, with one module per kind in
+`formats/<id>/FORMAT.md`. Each module is also published on its own as a **specialist**, for users who
+want one kind only. There are two:
+
+| Master | Modules are | Specialists | A module's headings |
+| --- | --- | --- | --- |
+| `remotion-video-master` | kinds of video ("format") | `remotion-video-<id>` | its `formats/_template.md` |
+| `blender-master` | kinds of 3D job | `blender-<id>` | its `formats/_template.md` |
+
+A master whose modules are not formats says what they are with `<!-- family-noun: kind of job -->` in a
+master-only block of its `SKILL.md`; the sync uses it in the specialists' catalog text and the README
+diagram. `node scripts/sync.mjs` builds every specialist from its master:
 
 - its `SKILL.md` is the master's, with `<!-- master-only -->` ... `<!-- /master-only -->` blocks removed
   and each `<!-- specialist ... -->` comment turned into text (`{{name}}`, `{{module}}`, `{{kind}}`,
@@ -97,18 +106,18 @@ Where a change goes:
 
 | The change | Edit | Version |
 | --- | --- | --- |
-| A rule for every kind of video | the master's `SKILL.md`, or a shared file in `references/`, `assets/`, `scripts/` | patch (the sync does it) |
+| A rule for every kind | the master's `SKILL.md`, or a shared file in `references/`, `experts/`, `assets/`, `scripts/` | patch (the sync does it) |
 | A rule for one kind | `formats/<id>/FORMAT.md` | patch |
 | A source added, changed or retired | `sources/catalog.json`, through `scripts/sources.mjs` ([the sources library](#the-sources-library)) | patch for every consumer (the sync does it) |
 | A specialist's trigger or catalog line | the module's frontmatter: `description` (its "Use when"), `summary` | patch |
 | Text for the master only, or for specialists only | the markers above | patch |
-| A new kind of video | copy `formats/_template.md` to `formats/<id>/FORMAT.md`, fill it, add a row to the master's formats table (row order is catalog order) | minor: set it by hand first |
+| A new kind | copy `formats/_template.md` to `formats/<id>/FORMAT.md`, fill it, add a row to the master's formats table (row order is catalog order) | minor: set it by hand first |
 | A stub made full | fill every section, `Status: full` | minor |
 | A kind removed | delete `formats/<id>/`; the sync removes the specialist and renames it to the master, so installs keep working | minor |
 | An engine change that breaks existing projects | as above | major; ask Tomer first |
 
-Improvements often happen in a project session that edited the local copy in
-`~/.claude/skills/remotion-video-master`. To bring them home: `diff -r` that copy against the repo's,
+Improvements often happen in a project session that edited the local copy of a master in
+`~/.claude/skills/<master>`. To bring them home: `diff -r` that copy against the repo's,
 move each change into the right place from the table above, run the sync, and publish.
 
 ## Versions
@@ -149,7 +158,7 @@ with no bump.
 **Add a skill.** The [publish-skill](plugins/publish-skill/skills/publish-skill/SKILL.md) flow:
 clean the source, `node <ps>/scripts/scaffold.mjs --repo . --name <name> --from <folder> --description "<what it does>"`
 (it adds the plugin, the catalog entry and a "More skills" row), then steps 4 to 10 above. A new
-kind of video is not a new skill: it is a new module in the master.
+kind of video or of 3D job is not a new skill: it is a new module in its master.
 
 **Rename.** `git mv plugins/<old> plugins/<new>` and its `skills/<old>`; update the frontmatter
 `name`, `plugin.json`, the catalog entry and README row; add `"<old>": "<new>"` to `renames`; add a

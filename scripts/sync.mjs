@@ -25,7 +25,9 @@
  * {{kind}}, {{Kind}}, {{path}} and {{master}} filled in. A specialist carries its
  * master's version and a fingerprint of what was generated: a hand edit stops the
  * sync (move the change into the master, or pass --force to discard it). A module
- * removed from the master becomes a rename to the master in the catalog.
+ * removed from the master becomes a rename to the master in the catalog. A
+ * master whose modules are not "formats" names them with a line of its SKILL.md,
+ * <!-- family-noun: kind of job -->, inside a master-only block.
  *
  * Catalog and README. Specialists get marketplace entries right after their
  * master. Between <!-- family:<master> --> and <!-- /family:<master> --> the
@@ -286,6 +288,8 @@ export function sync(root, { check = false, since, bump = true, force = false } 
         continue;
       }
       const version = versions.get(masterPlugin);
+      // What a module of this master is called in the catalog and the diagram.
+      const noun = masterFm.body.match(/^<!-- family-noun: (.+?) -->$/m)?.[1] ?? "format";
 
       // Modules, in the order the master's SKILL.md links them, the rest alphabetically.
       const linked = [...masterFm.body.matchAll(/formats\/([a-z0-9-]+)\/FORMAT\.md/g)].map((m) => m[1]);
@@ -341,7 +345,7 @@ export function sync(root, { check = false, since, bump = true, force = false } 
         const homepage = masterPj.homepage?.replace(new RegExp(`/${masterPlugin}$`), `/${mod.name}`);
         const description =
           mod.fm.fields.summary +
-          (mod.nearest ? ` Early single-purpose specialist of ${masterPlugin}, built on its ${mod.nearest} module.` : ` Single-purpose specialist of ${masterPlugin}, which covers every format.`);
+          (mod.nearest ? ` Early single-purpose specialist of ${masterPlugin}, built on its ${mod.nearest} module.` : ` Single-purpose specialist of ${masterPlugin}, which covers every ${noun}.`);
         const pj = { name: mod.name, version, description, author: masterPj.author, ...(homepage ? { homepage } : {}), ...(masterPj.license ? { license: masterPj.license } : {}), keywords };
         files.set(".claude-plugin/plugin.json", Buffer.from(JSON.stringify(pj, null, 2) + "\n"));
 
@@ -446,7 +450,7 @@ export function sync(root, { check = false, since, bump = true, force = false } 
           const block = [
             "```mermaid",
             "flowchart TB",
-            `  master(["&#11088; THE MASTER<br/>${masterPlugin}<br/>every format in one skill"]):::master`,
+            `  master(["&#11088; THE MASTER<br/>${masterPlugin}<br/>every ${noun} in one skill"]):::master`,
             ...lines,
             ...groups.map((g) => `  master ==> ${g}`),
             "  classDef master fill:#6d4aff,stroke:#4a2fd1,stroke-width:3px,color:#ffffff,font-weight:bold",

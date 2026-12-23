@@ -40,3 +40,5 @@ place. Pick the move that withholds exactly that.
 - **A tested eight-second cut**: pull_out on the shoulder of the bottle, 42 of its 60 frames, so it never shows the
   whole thing; hard cut to black and `reveal_light` with the push (80 frames); cut to the same product in daylight, a
   16 degree arc that settles (80 frames). Dark to bright is the turn of the story.
+  Same product, same set, and that one change of light is the story: with a new backdrop or time of day at each cut
+  it reads as pasted clips. Under about 12 s, try one continuous take before cutting.

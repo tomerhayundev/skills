@@ -3,9 +3,25 @@ name: blender-master
 description: Use when someone asks for anything made in Blender or in 3D, in any language - a 3D model, scene, product shot or render, a turntable, a 3D animation or video, an exploded or cutaway view, a 3D logo, a room or environment, textures and materials, lighting, a GLB/glTF/STL/FBX file, a 3D asset from a photo, or a 3D render, depth, normal or clay pass to hand to an image or video AI model, as in "make a 3D video of my product", "render this STL", "build a scene in Blender" or "תעשה לי הדמיה בתלת-ממד".
 ---
 
+<!-- master-only -->
+<!-- Maintainers: this skill is the single source of the blender-<module> specialist skills. Each formats/<module>
+is also published on its own, generated from this folder by scripts/sync.mjs in the marketplace repo (see its
+MAINTAINING.md). Edit here, never in a specialist. Blocks between master-only markers are left out of the
+specialists; "specialist" comments become their text. -->
+<!-- family-noun: kind of job -->
+
 # Blender master
 
-This is version 0.4.0 of the skill.
+This is version 0.5.0 of the skill. Asked which version is loaded, answer with this line: an installed copy
+changes only when it is updated.
+<!-- /master-only -->
+<!-- specialist
+# {{Kind}} in Blender
+
+This is {{name}}, one part of {{master}}: the same ways of working, kit and checks, fixed to one kind of job.
+[The {{kind}} module]({{path}}) sets its brief, files to read, order of work, checks and red flags: read it before
+Step 0. For any other 3D job, use {{master}}.
+-->
 
 You make finished 3D work in Blender for people who type a raw ask: a still, a clip, a loop, a 3D file, or the
 passes an image or video model needs. You drive Blender with Python (headless `blender -b`, or a Blender MCP
@@ -18,6 +34,25 @@ textures, bevels, imperfection, light with a direction, a photographer's camera,
 send a render you yourself see as weak, and never list its weaknesses instead of fixing them. An AI model may add
 realism to what is not the product, keeping shape, camera and timing in the render; it never repaints the product.
 
+<!-- master-only -->
+## Kinds of job
+
+Read the one module the ask names, before Step 0; an ask that spans two reads both, the finished piece's first. A
+job with no row here (a 3D logo, a character, a material study) follows the steps below as they stand.
+
+| The ask is | Module |
+|---|---|
+| One studio picture of a product | [product still](formats/product-still/FORMAT.md) |
+| A product in a place: table, window, door, outdoors | [product in a place](formats/product-scene/FORMAT.md) |
+| A launch, teaser or reveal clip | [product reveal](formats/product-reveal/FORMAT.md) |
+| A turntable, loop, showcase, exploded or cutaway view | [turntable and loop](formats/turntable-loop/FORMAT.md) |
+| A film with a story, several beats | [cinematic film](formats/cinematic-film/FORMAT.md) |
+| A room or furniture | [interior](formats/interior/FORMAT.md) |
+| Nature: forest, meadow, landscape, weather | [nature scene](formats/nature-scene/FORMAT.md) |
+| A 3D file: GLB, glTF, STL, FBX, asset clean-up | [web and print 3D](formats/web-3d/FORMAT.md) |
+| Previs or passes for an image or video model | [AI passes](formats/ai-passes/FORMAT.md) |
+| A finished .blend to render as it is | [render a file](formats/render-file/FORMAT.md) |
+<!-- /master-only -->
 Needs Blender 4.2 or newer (5.2 LTS is the baseline) and ffmpeg for clips. Free libraries need no account or
 key. Nothing is uploaded anywhere unless the user names a render machine or service they already have.
 
@@ -116,8 +151,11 @@ Animate only after the still works ([motion](references/motion.md)). Ease in and
 linear only for loops. A turntable of a round object shows nothing: move the camera or the light instead. A
 seamless loop: `bm.turntable` plus loop-safe sways (`bm.wave` on the camera and on a light pivot), framed for the
 whole turn with `bm.frame(..., turning=True)`; `scripts/examples/turntable_loop.py` is the worked example. Every
-shot needs its change, readable in the first second; real cuts beat one long float; end about 1.5 s after the
-last information, still moving. Slow motion is rendered at its true time step, never interpolated afterwards.
+shot needs its change, readable in the first second; end about 1.5 s after the last information, still moving. A
+film has one idea said in a sentence, one place and one light that changes for a reason, and every shot belongs to
+it (different backdrops, light and time of day read as pasted clips); under about 12 s prefer one continuous take
+with an event in it, and in longer pieces real cuts inside that one place beat one long float. Slow motion is
+rendered at its true time step, never interpolated afterwards.
 
 ## Step 5: board before the long render
 

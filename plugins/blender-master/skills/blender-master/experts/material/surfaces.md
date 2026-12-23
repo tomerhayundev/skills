@@ -52,7 +52,7 @@ shade.lived_in(objs, wave=1, smudge=1, scuffs=1, edges=1, seam="Y")   # after bu
 
 One pass for anything, a client's CAD or GLB included: walls that are not quite flat, grease in the gloss, a few
 hairlines, corners rubbed lighter, a mould line. The set keeps its own materials. .3 for new and luxurious, 1 for a
-thing on a shelf, 2 for used. It needs real scale: check `bm.dims` first. Look at it 1:1; if you can point at the
+thing on a shelf, 2 for used. It needs real scale: check `bm.bounds(objs)` first. Look at it 1:1; if you can point at the
 effect from a normal distance, halve it.
 
 ## Finish
