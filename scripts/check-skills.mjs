@@ -14,6 +14,8 @@
  *   agent, hook or MCP server; a SKILL.md at the plugin root instead of skills/<name>/;
  * - a plugin whose files differ from origin/main while its version does not
  *   (installed copies never update); set CHECK_BASE_REF to compare elsewhere;
+ * - a tracked Python cache under plugins/ (__pycache__/ or .pyc), which the sync
+ *   skips, so nothing else would notice one;
  * - a SKILL.md whose frontmatter is not the first thing in the file, whose name
  *   is invalid or doesn't match its folder, whose description is missing or over
  *   1024 characters;
@@ -118,6 +120,11 @@ for (const p of market.plugins) {
   if ("strict" in p || "skills" in p) errors.push(`${where}: remove the "strict" and "skills" keys; the plugin folder carries its skills`);
 }
 if (isDir(join(ROOT, "skills"))) errors.push("skills/: skill-only layout. Move each skill to plugins/<name>/skills/<name>/ and give it a plugin.json");
+
+// Python caches never ship, and the sync does not read them, so a force-added one is caught here.
+for (const f of (git(["ls-files", "--", "plugins"]) ?? "").split("\n")) {
+  if (/(^|\/)__pycache__\/|\.pyc$/.test(f)) errors.push(`${f}: a Python cache is tracked; remove it with git rm --cached`);
+}
 
 // Plugins
 const baseRef = process.env.CHECK_BASE_REF || "origin/main";
