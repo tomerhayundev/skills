@@ -32,19 +32,27 @@ export async function startEgressProxy(gate) {
   });
   // https and wss: a tunnel to host:port, opened only to the checked address.
   server.on('connect', async (req, socket, head) => {
+    // Node takes its own error listener off a tunnel's socket, and the browser may reset it at any moment (while the
+    // gate is deciding, or while it is being refused): without a listener that would end the whole run.
+    let up;
+    socket.on('error', () => { up?.destroy(); socket.destroy(); });
     const m = /^(\[[^\]]+\]|[^:]+):(\d+)$/.exec(req.url || '');
     const ip = m ? await decide(m[1]) : null;
     if (!ip) { socket.end('HTTP/1.1 403 Forbidden\r\nContent-Length: 0\r\n\r\n'); return; }
-    const up = net.connect(Number(m[2]), ip, () => {
+    if (socket.destroyed) return;
+    up = net.connect(Number(m[2]), ip, () => {
       socket.write('HTTP/1.1 200 Connection Established\r\n\r\n');
       if (head && head.length) up.write(head);
       up.pipe(socket); socket.pipe(up);
     });
     const end = () => { up.destroy(); socket.destroy(); };
-    up.on('error', end); socket.on('error', end);
+    up.on('error', end);
   });
   // A plain-http WebSocket upgrade through the proxy is not passed on: it would skip the address check.
-  server.on('upgrade', (req, socket) => socket.end('HTTP/1.1 403 Forbidden\r\n\r\n'));
+  server.on('upgrade', (req, socket) => {
+    socket.on('error', () => socket.destroy());
+    socket.end('HTTP/1.1 403 Forbidden\r\n\r\n');
+  });
   await new Promise((r) => server.listen(0, '127.0.0.1', r));
   return {
     port: server.address().port,

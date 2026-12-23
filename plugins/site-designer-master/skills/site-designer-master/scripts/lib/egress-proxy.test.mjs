@@ -62,6 +62,20 @@ test('tunnels (https, wss) are checked the same way: refused hosts get 403, allo
   assert.ok(hits.includes('pinned.example/tunnel'));
 });
 
+test('a browser that resets a tunnel while it is being decided does not crash the proxy', async () => {
+  let release;
+  const slow = await startEgressProxy(() => new Promise((r) => { release = r; }));
+  const s = net.connect(slow.port, '127.0.0.1', () => s.write('CONNECT slow.example:443 HTTP/1.1\r\n\r\n'));
+  s.on('error', () => {});
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+  while (!release) await wait(10);
+  s.resetAndDestroy(); // Chrome does this to tunnels it no longer wants
+  await wait(100);
+  release(null);
+  await wait(100);
+  await slow.close();
+});
+
 test('the gate is asked about every host it sees and says which it refused', async () => {
   await viaProxy(`http://refused.example:${port}/`);
   assert.ok(proxy.refused.has('refused.example'));
