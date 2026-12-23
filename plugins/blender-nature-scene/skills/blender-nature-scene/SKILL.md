@@ -3,7 +3,7 @@ name: blender-nature-scene
 description: Use when someone wants nature itself built in Blender or 3D, with no product to sell - a forest floor, meadow, plants, rocks, sand, water, snow or weather, or a small creature's view, as in "make a misty autumn forest scene" or "falling snow over a field".
 ---
 
-<!-- Generated from blender-master 0.5.0 by scripts/sync.mjs. Do not edit here: change blender-master, then run the sync. fingerprint: c2e88454c4e7 -->
+<!-- Generated from blender-master 0.6.0 by scripts/sync.mjs. Do not edit here: change blender-master, then run the sync. fingerprint: 1be75cee1ad2 -->
 
 # Nature scene in Blender
 
@@ -122,8 +122,8 @@ seamless loop: `bm.turntable` plus loop-safe sways (`bm.wave` on the camera and 
 whole turn with `bm.frame(..., turning=True)`; `scripts/examples/turntable_loop.py` is the worked example. Every
 shot needs its change, readable in the first second; end about 1.5 s after the last information, still moving. A
 film has one idea said in a sentence, one place and one light that changes for a reason, and every shot belongs to
-it (different backdrops, light and time of day read as pasted clips); under about 12 s prefer one continuous take
-with an event in it, and in longer pieces real cuts inside that one place beat one long float. Slow motion is
+it (different backdrops, light and time of day read as pasted clips); inside that place, real cuts between cameras
+(`cam.cut_list`) beat one long float, and one continuous take is for a calm ask, with an event in it. Slow motion is
 rendered at its true time step, never interpolated afterwards.
 
 ## Step 5: board before the long render

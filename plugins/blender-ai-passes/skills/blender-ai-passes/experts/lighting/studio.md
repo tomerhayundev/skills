@@ -25,6 +25,22 @@ Ask what the surface does with light, not what the product is. A perfume, a jug 
 - **A watch glass or a screen hides its content** when a lamp stands in its mirror direction. Coated glass: IOR 1.22 in
   the shader, and one broad dim card, not a bright one.
 
+## White glaze: ceramic, not metal
+
+A white glazed piece on a dark set turns into brushed metal the moment the reflection does the lighting. What the eye reads:
+
+| Reads as metal | Reads as ceramic |
+| --- | --- |
+| grey or dark body, one wide soft gleam | white lit body, one narrow line of light with hard edges |
+| the gleam runs off both ends | the end of the line is seen on the piece |
+
+- `light.rig_white_glaze(objs)` splits the two jobs: a softbox that lights the body and is not mirrored, and a thin card
+  that only the glaze mirrors. Move the card with `light.streak(card, eye, aim, s)`; s from -.13 to .13 carries the line across.
+- `shade.porcelain`: only the coat mirrors, over a pale body. A round form squeezes the line: widen the card 4-6 times.
+- **Meter with the streak dimmed to 0**, mid .62, high .95. Metered with it on, its clipping drags the body to grey.
+- Cool the fill (7600 K) and keep the rims neutral, or the shaded sides go brown.
+- Ask a cold viewer "what is it made of?" before the long render.
+
 ## Glass and liquid, the traps
 
 - Liquid overlaps the glass wall by .15 mm. A gap shows as a silver skin.

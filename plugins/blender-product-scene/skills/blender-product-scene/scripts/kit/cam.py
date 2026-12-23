@@ -293,6 +293,56 @@ def dim(lights, frames, level):
             _level(ob, level(f), f)
 
 
+def cut_list(shots, lights=None, streak=None, apart=1000):
+    """Several cameras in one set, each shot in its own block of frames, so motion blur and keys never cross a cut.
+    shots: [{'sec': 1.5, 'lens': 100, 'fstop': 22, 'move': f}]; f(t), t 0-1, returns {'at': (az, el, dist), 'aim': (x, y, z)} and,
+    when wanted, 'roll' (degrees), 'light': {name: level} (names of `lights`; one left out is off), 'streak': s
+    (slides the card `streak`, see `light.streak`), 'focus' (metres), 'set': g, where g(frame) keys anything else.
+    Returns [(camera, frame), ...] in film order, for `render_cuts`. Meter before calling it."""
+    from .light import streak as stand
+
+    fps, rows = bpy.context.scene.render.fps, []
+    for i, sh in enumerate(shots):
+        n, base = max(2, round(sh["sec"] * fps)), (i + 1) * apart
+        c = bm.camera((0, -1, 0.1), (0, 0, 0), sh.get("lens", 85), fstop=sh.get("fstop", 16), name=f"Cut {i + 1}")
+        c.rotation_mode = "QUATERNION"
+        for j in range(-1, n + 1):  # one frame beyond each end: motion blur needs a neighbour
+            f, q = base + j, sh["move"](min(1.0, max(0.0, j / (n - 1))))
+            az, el, dist = q["at"]
+            aim = Vector(q["aim"])
+            c.location = place_at(aim, dist, az, el)
+            r = (aim - c.location).to_track_quat("-Z", "Y") @ Matrix.Rotation(math.radians(q.get("roll", 0)), 3, "Z").to_quaternion()
+            c.rotation_quaternion = -r if c.rotation_quaternion.dot(r) < 0 else r
+            c.data.dof.focus_object = None
+            c.data.dof.focus_distance = q.get("focus", dist)
+            c.keyframe_insert("location", frame=f)
+            c.keyframe_insert("rotation_quaternion", frame=f)
+            c.data.dof.keyframe_insert("focus_distance", frame=f)
+            for name, ob in (lights or {}).items():
+                _level(ob, q.get("light", {}).get(name, 0.0), f)
+            if streak is not None and "streak" in q:
+                stand(streak, c.location, aim, q["streak"])
+                streak.keyframe_insert("location", frame=f)
+                streak.keyframe_insert("rotation_euler", frame=f)
+            if "set" in q:
+                q["set"](f)
+        rows += [(c, base + j) for j in range(n)]
+    return rows
+
+
+def render_cuts(rows, folder, every=1, lane=0, lanes=1, only=None):
+    """Render a `cut_list` to 0001.png, 0002.png ... in film order. Frames that exist are kept, so a stopped render goes on
+    where it was. every=2 for a moving draft; lane/lanes splits the work over processes; only: frame numbers, for a board."""
+    os.makedirs(folder, exist_ok=True)
+    pick_ = [n for n in range(1, len(rows) + 1) if (n in only if only else (n - 1) % every == 0)][lane::lanes]
+    for n in pick_:
+        path = os.path.join(folder, f"{n:04d}.png")
+        if not os.path.exists(path):
+            bpy.context.scene.camera = rows[n - 1][0]
+            bm.render_still(path, rows[n - 1][1])
+    return len(pick_)
+
+
 def _level(ob, q, frame):
     if ob.type == "LIGHT":
         if "kit_power" not in ob:

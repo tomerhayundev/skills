@@ -315,6 +315,34 @@ def rig_matte(cam, objs, k=5200, side=-1, hard=0.4, fill=0.12):
     return [key, fl]
 
 
+def rig_white_glaze(objs):
+    """White glazed ceramic on a dark set, so it reads as ceramic and never as metal: a soft light on the body that the
+    glaze does not mirror, and one thin hard-edged card that only the glaze sees. Returns {'key', 'fill', 'rim', 'rim2',
+    'streak'}. Place the streak with `light.streak`, use `shade.porcelain`, and meter with the streak dimmed to 0 (mid .62, high .95)."""
+    s, c, lo, hi = size_of(objs)
+    v = lambda x, y, z: c + Vector((x, y, z)) * s
+    out = {"key": softbox("Body light", v(-2.1, -1.25, 1.05), c, 1.2 * s, 1.65 * s, 34, 6100, 0.25, only=objs),
+           "fill": softbox("Fill", v(2.3, -1.6, 0.4), c, 2.3 * s, 2.3 * s, 1.0, 7600, 0.6, only=objs),
+           "rim": softbox("Rim", v(1.36, 1.55, 0.4), c, 0.27 * s, 3.6 * s, 12, 6300, 0.4, only=objs),
+           "rim2": softbox("Rim 2", v(-1.36, 1.64, 0.4), c, 0.27 * s, 3.6 * s, 11, 6500, 0.4, only=objs),
+           "streak": softbox("Streak", v(0, -4.5, 0.9), c, 0.068 * s, 2.8 * s, 34, 6000, 0.04, only=objs)}
+    out["key"].visible_glossy = out["fill"].visible_glossy = False
+    out["streak"].visible_diffuse = False
+    return out
+
+
+def streak(card, eye, aim, s=0.0, normal=(0, -1, 0), dist=0.55):
+    """Stand a thin card where the face at `aim` mirrors it into a lens at `eye`; s slides it sideways, so a line of
+    light crosses the glaze (about -.13 to .13, off to off). Key the card's location and rotation after every call. dist: metres."""
+    a, n = Vector(aim), Vector(normal).normalized()
+    v = (Vector(eye) - a).normalized()
+    m = (2 * n.dot(v) * n - v).normalized()
+    side = m.cross(Vector((0, 0, 1))).normalized()
+    card.location = a + (m + side * s) * dist
+    bm.look_at(card, a)
+    return card
+
+
 # ------------------------------------------------------------------------------------------------ rigs by place
 
 

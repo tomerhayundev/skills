@@ -6,6 +6,7 @@ One shot needs three or four of these, never all. Read the chooser, then only th
 | --- | --- |
 | any product | [product/build](product/build.md) (parts, print, liquid, drops) and the one lighting file for its surface |
 | metal, glass or gloss that looks fake because it mirrors nothing | `light.place_photo`, in [lighting/outdoor](lighting/outdoor.md) |
+| white glazed ceramic that must not look like metal | [lighting/studio](lighting/studio.md), "White glaze" |
 | glass, liquid, gloss, metal, matte, a screen, in a studio | [lighting/studio](lighting/studio.md) |
 | a product in a place: table, shelf, window, lamp | [lighting/place](lighting/place.md) + [environment/indoor](environment/indoor.md) |
 | furniture, a room | [environment/indoor](environment/indoor.md) + [lighting/place](lighting/place.md) |
@@ -20,7 +21,7 @@ One shot needs three or four of these, never all. Read the chooser, then only th
 | a film: several shots, story, handheld | [camera/cinematic](camera/cinematic.md) |
 
 The tools are the `kit` package beside `bm.py`: `kit.light`, `kit.cam`, `kit.sets`, `kit.props`, `kit.shade`, `kit.finish`,
-`kit.parts` (moulded shells, wells, hinged lids, pads and buttons on any side, bristles, a running motor, sawn wooden shapes, wheels that roll), `kit.room` (furniture, cushions, rug, curtain, picture), `kit.textile` (towels, knitwear, real yarn), `kit.bake` (cookies), `kit.camp` (a lantern, moonlight, campfire, lit tent), `kit.reveal` (assemble, slices, daybreak, water spray, steam), `kit.shoe` (a knitted runner), `kit.kitchen` (kettle, tapered sweeps), `kit.bag` (leather satchel), `kit.snow` (a winter field), `kit.nature` (woodland floor, meadow, boulder), `kit.goods` (ring, lipstick, iced drink, steel bottle, chocolate, soap, sunglasses). Every call with its settings:
+`kit.parts` (moulded shells, wells, hinged lids, pads and buttons on any side, bristles, a running motor, sawn wooden shapes, wheels that roll), `kit.room` (furniture, cushions, rug, curtain, picture), `kit.textile` (towels, knitwear, real yarn), `kit.bake` (cookies), `kit.camp` (a lantern, moonlight, campfire, lit tent), `kit.reveal` (assemble, slices, daybreak, water spray, steam), `kit.cast` (plaster mould, slip pour, raw clay to glaze), `kit.shoe` (a knitted runner), `kit.kitchen` (kettle, tapered sweeps), `kit.bag` (leather satchel), `kit.snow` (a winter field), `kit.nature` (woodland floor, meadow, boulder), `kit.goods` (ring, lipstick, iced drink, steel bottle, chocolate, soap, sunglasses). Every call with its settings:
 [api](api.md) (long: grep it for a word, never read it whole) before writing a helper of your own.
 `scripts/examples/scenes.py` holds 51 finished scenes that use them; start from the nearest one.
 

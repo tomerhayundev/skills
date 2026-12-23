@@ -19,9 +19,8 @@ needs blocking for an AI video model (AI model passes).
 
 Four good shots with different backgrounds, light and time of day read as clips pasted together, not as a film.
 A film has **one idea**, said in a sentence, **one place**, and **one light that changes for a reason**; every shot
-belongs to it. Under about 12 seconds prefer **one continuous take**: for example, the edge of morning sunlight
-comes down over the product while the camera backs away from a detail to the whole place. Different sets belong in
-separate stills or clips. Check: cover the product in the contact sheet; do the frames still look like one film?
+belongs to it. Cuts between cameras inside that one place are the normal way to build it; one continuous
+take suits a calm ask, with an event in it. Different sets belong in separate stills or clips. Check: cover the product in the contact sheet; do the frames still look like one film?
 
 ## Brief
 
@@ -60,7 +59,7 @@ separate stills or clips. Check: cover the product in the contact sheet; do the 
 | Thought | Reality |
 |---|---|
 | "Each shot gets its best set" | Pasted clips. One place, one light; the sets become separate stills. |
-| "A cut every second makes it cinematic" | A reason per shot. Under 12 s, try one take. |
+| "A cut every second makes it cinematic" | A reason per shot: a new size, side or light. Shots of 1-1.5 s need a hero of 3 s after them. |
 | "A move is enough for this shot" | A move alone is a screensaver. |
 | "Meter every shot for its best" | Brightness jumps at each cut: meter once. |
 | "Render it all, then watch" | Board first. |

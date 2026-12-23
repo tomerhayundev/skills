@@ -1,7 +1,7 @@
 # Cinematic: more than one shot
 
-One idea said in a sentence, one place, one light that changes for a reason; under about 12 s try one continuous
-take before any cut. What reads as cinema is decisions, not effects: a reason for each shot, light from one side, depth in layers, and a
+One idea said in a sentence, one place, one light that changes for a reason. Cut between cameras inside
+that place (`cam.cut_list`); one take is for a calm ask. What reads as cinema is decisions, not effects: a reason for each shot, light from one side, depth in layers, and a
 camera that weighs something.
 
 1. **Shot list first**, one line each: size (wide, medium, close, macro), what is new in it, move, length, what the cut

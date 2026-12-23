@@ -1,6 +1,6 @@
 {
   "name": "blender-render-file",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "description": "Renders a finished .blend as it is: audit first, a timed test frame and an estimate, then the job, never saving over the file. Single-purpose specialist of blender-master, which covers every kind of job.",
   "author": {
     "name": "Tomer Hayun",

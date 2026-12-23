@@ -3,7 +3,7 @@ name: blender-cinematic-film
 description: Use when someone wants a 3D film made in Blender that tells something over several beats - a story, a commercial with a beginning and an end, a brand or product film with shots and cuts or handheld camera, from a storyboard or a script, as in "make a 15 second film of a morning with our kettle".
 ---
 
-<!-- Generated from blender-master 0.5.0 by scripts/sync.mjs. Do not edit here: change blender-master, then run the sync. fingerprint: 6d1c6260db55 -->
+<!-- Generated from blender-master 0.6.0 by scripts/sync.mjs. Do not edit here: change blender-master, then run the sync. fingerprint: 2c0637752ff0 -->
 
 # Cinematic film in Blender
 
@@ -122,8 +122,8 @@ seamless loop: `bm.turntable` plus loop-safe sways (`bm.wave` on the camera and 
 whole turn with `bm.frame(..., turning=True)`; `scripts/examples/turntable_loop.py` is the worked example. Every
 shot needs its change, readable in the first second; end about 1.5 s after the last information, still moving. A
 film has one idea said in a sentence, one place and one light that changes for a reason, and every shot belongs to
-it (different backdrops, light and time of day read as pasted clips); under about 12 s prefer one continuous take
-with an event in it, and in longer pieces real cuts inside that one place beat one long float. Slow motion is
+it (different backdrops, light and time of day read as pasted clips); inside that place, real cuts between cameras
+(`cam.cut_list`) beat one long float, and one continuous take is for a calm ask, with an event in it. Slow motion is
 rendered at its true time step, never interpolated afterwards.
 
 ## Step 5: board before the long render

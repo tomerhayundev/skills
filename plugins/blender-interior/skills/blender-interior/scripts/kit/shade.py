@@ -606,6 +606,22 @@ def ceramic(name, base="#d9d2c4", rough=0.30, speck=0.6, coat=0.25, thrown=0.0, 
     return m.done(m.bsdf(col, m.f("ADD", rough - 0.05, m.f("MULTIPLY", big, 0.13)), m.bump(h, dist, 0.5), Coat_Weight=coat, Coat_Roughness=0.12, Subsurface_Weight=0.04, Subsurface_Radius=(1, 0.8, 0.65), Subsurface_Scale=0.0008))
 
 
+def porcelain(name, base="#f1eee8", uneven=1.0):
+    """White gloss glaze that reads as fired ceramic: the coat alone mirrors, over a pale body with a little depth. uneven: the
+    slow waviness of a hand-dipped piece. Light it with `light.rig_white_glaze`."""
+    m, b = Mat(name), _c(base)
+    v = m.coord()
+    big, slow = m.noise(v, 26, 4, 0.55, 0.5), m.noise(v, 11, 2)
+    ao = m.n("AmbientOcclusion", samples=8)
+    ao.inputs["Distance"].default_value = 0.0028
+    pool = m.remap(ao.outputs["AO"], 0.93, 0.50)  # glaze gathers in the grooves
+    col = m.mix(big, _mul(b, 0.955), _mul(b, 1.02))
+    col = m.mix(m.f("MULTIPLY", pool, 0.75), col, _mul((b[0], b[1] * 0.96, b[2] * 0.88), 0.74))
+    h = m.f("ADD", m.f("MULTIPLY", slow, 2.2), big)
+    return m.done(m.bsdf(col, m.f("ADD", 0.30, m.f("MULTIPLY", big, 0.12)), m.bump(h, 0.0008, 0.75 * uneven), Specular_IOR_Level=0.12, Coat_Weight=1.0, Coat_Roughness=0.03,
+                         Subsurface_Weight=0.25, Subsurface_Radius=(1.5, 1.1, 0.7), Subsurface_Scale=0.001))
+
+
 def leaf(name, base="#4d6b3f", rough=0.48, bloom=0.0, through=0.38):
     """A living leaf on UVs (u across, v along): midrib and side veins drive colour, relief and light through.
     bloom 0-1: the pale waxy film of eucalyptus or olive."""

@@ -3,7 +3,7 @@ name: blender-render-file
 description: Use when someone already has a finished .blend file and only wants it rendered as it is - to a still, a frame range or a video, with a time estimate first, as in "render this .blend for me" or "how long will this scene take to render".
 ---
 
-<!-- Generated from blender-master 0.5.0 by scripts/sync.mjs. Do not edit here: change blender-master, then run the sync. fingerprint: f645d9e4957a -->
+<!-- Generated from blender-master 0.6.0 by scripts/sync.mjs. Do not edit here: change blender-master, then run the sync. fingerprint: 1baf1766da03 -->
 
 # Render a finished file in Blender
 
@@ -122,8 +122,8 @@ seamless loop: `bm.turntable` plus loop-safe sways (`bm.wave` on the camera and 
 whole turn with `bm.frame(..., turning=True)`; `scripts/examples/turntable_loop.py` is the worked example. Every
 shot needs its change, readable in the first second; end about 1.5 s after the last information, still moving. A
 film has one idea said in a sentence, one place and one light that changes for a reason, and every shot belongs to
-it (different backdrops, light and time of day read as pasted clips); under about 12 s prefer one continuous take
-with an event in it, and in longer pieces real cuts inside that one place beat one long float. Slow motion is
+it (different backdrops, light and time of day read as pasted clips); inside that place, real cuts between cameras
+(`cam.cut_list`) beat one long float, and one continuous take is for a calm ask, with an event in it. Slow motion is
 rendered at its true time step, never interpolated afterwards.
 
 ## Step 5: board before the long render

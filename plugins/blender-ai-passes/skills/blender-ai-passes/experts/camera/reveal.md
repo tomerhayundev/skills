@@ -10,6 +10,7 @@ place. Pick the move that withholds exactly that.
 | Its presence | rises from behind the table edge | `rise_over(drop=.9)` |
 | The whole shot | something close slides away | `wipe(panel)` |
 | What is inside | the lid opens while the lens rises and eases back | `parts.swing(lid, 7, 37, -112)`, `parts.light_up(led, 20)`, `pull_out(...)` |
+| Where it comes from | poured, unmoulded, glazed | `cast.mould`, `cast.pour`, `cast.part`, `cast.run` |
 | How it is made | parts wait in the air, then close in order | `reveal.assemble(objs, 4, 74, last=cushions)` |
 | That it is one piece | rings land on each other, day breaks | `reveal.slices(ob, 5)`, `reveal.stack(...)`, `reveal.daybreak(sun, done - 8)` |
 | Its energy | whips in, hangs, leaves | `snap_ramp(degrees=70, closer=.30)`, motion blur on |
@@ -41,4 +42,36 @@ place. Pick the move that withholds exactly that.
   whole thing; hard cut to black and `reveal_light` with the push (80 frames); cut to the same product in daylight, a
   16 degree arc that settles (80 frames). Dark to bright is the turn of the story.
   Same product, same set, and that one change of light is the story: with a new backdrop or time of day at each cut
-  it reads as pasted clips. Under about 12 s, try one continuous take before cutting.
+  it reads as pasted clips.
+
+## Jewellery-style studio reveal
+
+For a launch that should feel expensive: one dark set, one light plan, **several cameras and real cuts**. One camera that only
+backs away was rejected by an owner as flat; seven cameras round the same piece were not. `cam.cut_list(shots, lights,
+streak)` gives every shot its own frames, camera and light levels, `cam.render_cuts` renders them.
+
+| Shot | Seconds | What it gives |
+| --- | --- | --- |
+| Macro over the best detail, side to side, as the light arrives | 1.5 | the first frame a viewer stays for |
+| Over the top edge and down | 1.0 | the form |
+| Low from the table, 32 mm, looking up | 1.2 | presence |
+| Near dark, one glint runs over the detail | 1.0 | contrast, a breath |
+| Silhouette, then the light comes up over 15-20 frames | 1.5 | the shape; in 3 frames it reads as an error |
+| Macro the other way | 1.0 | touch |
+| Hero: swings in, lands, one last line of light | 3-3.5 | a third of the film, still moving at the end |
+
+- Neighbours differ in size, side and brightness. Every shot has its own light event: a line crosses, a lamp comes up.
+- Dark ground for a pale piece, and no rim light grazing the foot: a bright sliver there makes it float.
+- A lying, rolled camera on a plain face reads as a strip of trim. Keep it for a piece with detail all along.
+- Slow it for a calm brand: six shots of 2-3 s, bold crops.
+
+## Born from its material
+
+For cast ceramics, `scripts/examples/cast_reveal.py` is the worked film (about 15 s, six shots, `kit.cast`): a closed white
+block and a line of light over its seam; liquid clay climbs to the rim; the halves part and light finds the piece; raw
+clay, side to side; glaze runs down and matt turns to gloss; the finished piece, calm.
+
+- **Ask how the piece is really made first.** Poured in a mould is not carved, thrown or printed. No factory for a workshop.
+- In the opening shot the mould stays dark and only the piece takes the light, or both go flat white together.
+- Hold what it is until the third shot, and do not open on the pour when the brand's earlier films did.
+- Raw clay has no gloss at all, glaze has a smooth coat: the change is the event. Bump in the coat crumples the reflection.

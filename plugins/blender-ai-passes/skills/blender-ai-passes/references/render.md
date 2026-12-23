@@ -67,6 +67,11 @@ Look at the stitched picture at 1:1 along the seams before handing it over.
 - `bm.render_frames(folder)` writes a numbered PNG sequence: a crash halfway loses nothing, and frames can be
   re-rendered one by one. Then `python scripts/encode.py <folder> --fps 30`: H.264, yuv420p, crf 16, faststart,
   plus a contact sheet of the whole clip to look at before calling it done.
+- **One Blender at a time, unless the card has room.** Two at once pay only while both fit in its memory
+  (`nvidia-smi`): on a 10 GB card that other programs shared, two were about five times slower than one. Time both.
+- **Watch a long render for silence.** Blender can hang with the card busy and no error: one full render stood still for
+  over two hours. Render with something that keeps finished frames (`cam.render_cuts` does), look at the newest
+  file's time, and when no frame lands for about 3 minutes (or 10 times the usual), stop that process and start it again.
 - Frame lists for checking: render frames `1, 40, 90, 135` at 35-50% first; the full run only after the board.
 - Direct video out of Blender only for a throwaway preview (5.x: `media_type = "VIDEO"` before
   `file_format = "FFMPEG"`).

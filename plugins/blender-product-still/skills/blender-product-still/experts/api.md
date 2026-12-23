@@ -110,6 +110,8 @@ degrees. Open the source only when a line here is not enough.
 - `grain(cam, objs)` Do the scans have enough pixels where the lens is sharp? For the ground just in front of the product: image pixels per metre against the scan's.
 - `coverage(cam, objs, details=((0.4, 0.75), (0.6, 0.3)), start=1, seconds=(1.6, 1.6, 1.3, 3.0), side=1, close=0.27, hand=0.0)` One finished still becomes a four-shot film with hard cuts: a macro of the first detail, a low medium from the other side, a macro of the second detail from above, then the hero framing, held longest.
 - `audit(cam, objs, start, frames, step=6)` What a board would show, in numbers: does the product leave the frame, does the lens pass through anything, does it look past the edge of the set (past_set: share of the frame that is bare world; right outdoors only), how much of the frame it spans, how far the picture really moves.
+- `cut_list(shots, lights=None, streak=None, apart=1000)` Several cameras in one set, each shot in its own block of frames, so motion blur and keys never cross a cut. shots: [{'sec': 1.5, 'lens': 100, 'fstop': 22, 'move': f}]; f(t), t 0-1, returns {'at': (az, el, dist), 'aim': (x, y, z)} and, when wanted, 'roll' (degrees), 'light': {name: level} (names of `lights`; one left out is off), 'streak': s (slides the card `streak`, see `light.streak`), 'focus' (metres), 'set': g, where g(frame) keys anything else.
+- `render_cuts(rows, folder, every=1, lane=0, lanes=1, only=None)` Render a `cut_list` to 0001.png, 0002.png ... in film order.
 
 ## kit.reveal
 
@@ -119,6 +121,17 @@ degrees. Open the source only when a line here is not enough.
 - `daybreak(sun, start=44, frames=26, night=0.02, sky=0.1, swing=44.0, low=19.0)` The set waits in near dark; then the sun comes up to full while its shadows sweep round to where the still had them.
 - `spray(at, out, start, n=220, speed=0.35, slow=8.0, spread=0.65, size=(0.0002, 0.0011), area=0.004, more=0, mat=None, end=None, seed=0)` Water thrown from the point `at` towards `out` at frame `start`: beads on real ballistic paths, stretched along their flight.
 - `steam(at, r=0.028, height=0.16, density=1.0, speed=0.1, slow=2.0, lean=(0.0, 0.0), start=None, end=None, seed=0)` Steam off a cup, a kettle's spout, a plate: thin curling threads that rise, widen and dissolve.
+
+## kit.cast
+
+- `raw_to_glaze(name='Glaze', base='#f1eee8', raw='#e3e0d9', tongues=0.017)` `shade.porcelain` over raw clay with a front between them that runs in long tongues with a thick lip.
+- `run(front, height, frame)` Key the glaze front: above the piece's top it is all raw, below its foot (by the tongues' length) all glazed.
+- `plaster(name='Mould plaster', base='#e9e6df')` Cast plaster: dead matt, a few pin holes, a faint cloudiness.
+- `mould(form, wall=0.021, head=0.018, mouth=0.0125, mat=None)` A plaster block round a closed solid `form`, cut in two at its middle (they part along X), with a pouring mouth on top. wall: plaster round it; head: height above it; mouth: the opening's radius.
+- `part(halves, gap, frame)` Key both halves `gap` metres away from the seam.
+- `pour(halves, r=0.0016, height=0.17, mat=None)` Liquid clay for a mould from `mould`: the pool in its mouth and a stream that swells and thins as it falls.
+- `level(slip, z, frame, sec)` Key the pool and the stream's foot at height z, `sec` seconds into the pour: the ripples spread and the stream falls.
+- `show(objs, on, frame)` Key objects in or out of the render: the mould belongs to three shots, the slip to one.
 
 ## kit.camp
 
@@ -155,6 +168,8 @@ degrees. Open the source only when a line here is not enough.
 - `place_photo(aid, turn=0.0, strength=1.0, visible=True, backdrop='#1a1a1a')` Light, reflections and a blurred background from a real place: a 360-degree photo (HDRI) in the local library.
 - `practical(loc, k=2400, power=12.0, radius=0.03, shade_col=None)` A lamp that belongs to the scene (bulb, candle, sign).
 - `haze(size=8.0, density=0.02, centre=(0, 0, 1), aniso=0.55, colour=(1, 1, 1))` Air that shows the beams.
+- `rig_white_glaze(objs)` White glazed ceramic on a dark set, so it reads as ceramic and never as metal: a soft light on the body that the glaze does not mirror, and one thin hard-edged card that only the glaze sees.
+- `streak(card, eye, aim, s=0.0, normal=(0, -1, 0), dist=0.55)` Stand a thin card where the face at `aim` mirrors it into a lens at `eye`; s slides it sideways, so a line of light crosses the glaze (about -.13 to .13, off to off).
 
 ## kit.sets
 
@@ -338,6 +353,7 @@ degrees. Open the source only when a line here is not enough.
 - `lived_in(objs, wave=1.0, smudge=1.0, scuffs=1.0, edges=1.0, seam=None)` The last pass on ANY product, built here or imported from the client's file: what a factory, a hand and a shelf leave on it.
 - `library(kind, aid)` The manifest of a CC0 asset already in the local library (fetch_asset.py get <id>), or None.
 - `scan(name, aid, size=None, turn=0, tint=None, value=1.0, sat=1.0, bump=1.0, rough=0.0, relief=0.0, coat=0.0, offset=(0, 0, 0), each=False, fine=1.0, ...)` A scanned surface from the local library at its real size, box-projected in object metres.
+- `porcelain(name, base='#f1eee8', uneven=1.0)` White gloss glaze that reads as fired ceramic: the coat alone mirrors, over a pale body with a little depth. uneven: the slow waviness of a hand-dipped piece.
 
 ## kit.finish
 

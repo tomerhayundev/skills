@@ -19,9 +19,9 @@ tells a story over several beats (cinematic film).
 
 Four good shots with different backgrounds, light and time of day read as clips pasted together, not as a film.
 A reveal has **one idea**, said in a sentence, **one place**, and **one light that changes for a reason**; every shot
-belongs to it. Under about 12 seconds prefer **one continuous take**: for example, the edge of morning sunlight
-comes down over the product while the camera backs away from a detail to the whole place. Different sets belong in
-separate stills or clips. Check: cover the product in the contact sheet; do the frames still look like one film?
+belongs to it. **Cuts inside that one place are the default for a launch**: several cameras round the same
+set, each with its own light event. One continuous take is for a calm ask, and then the light must do something: a
+camera that only backs away is weak. Different sets belong in separate stills or clips. Check: cover the product in the contact sheet; do the frames still look like one film?
 
 ## Brief
 
@@ -37,7 +37,7 @@ separate stills or clips. Check: cover the product in the contact sheet; do the 
 - The light and set file for the place ([experts/README](../../experts/README.md)) and
   [product/build](../../experts/product/build.md).
 - [motion](../../references/motion.md): easing, timing, slow motion.
-- Calls: `cam.pull_out`, `cam.reveal_light`, `cam.rise_over`, `cam.wipe`, `cam.push_in`, `cam.sweep_light`,
+- Calls: `cam.cut_list`, `light.streak`, `kit.cast` (a ceramic piece born from its mould), `cam.pull_out`, `cam.reveal_light`, `cam.rise_over`, `cam.wipe`, `cam.push_in`, `cam.sweep_light`,
   `reveal.assemble`, `reveal.slices` + `reveal.stack`, `reveal.daybreak`, `parts.swing`, `parts.light_up`,
   `cam.audit`, `finish.clip`.
 
@@ -53,6 +53,7 @@ separate stills or clips. Check: cover the product in the contact sheet; do the 
 
 - Cover the product on the contact sheet: the frames still look like one film.
 - The first frame already holds something (a gleam, an edge); no black opening.
+- A stranger names the material right ("ceramic", not "metal" or "plastic").
 - `past_set`: the set holds for the whole move. Every cut, if any, looked at from both sides.
 - Invented cut faces (slices) are told to the client.
 
@@ -62,6 +63,6 @@ separate stills or clips. Check: cover the product in the contact sheet; do the 
 |---|---|
 | "A new backdrop for each shot keeps it lively" | It reads as pasted clips. One place, one light. |
 | "Cut to a sunset for the ending" | The light changes only for a reason the viewer can follow. |
-| "Four cuts in eight seconds" | Try one continuous take first. |
+| "One camera pulls back, that is the reveal" | Weak. Cut between cameras in the one set, detail passes side to side. |
 | "One long orbit, so it is continuous" | A take still needs its event and its change. |
 | "Open on black and build" | A black first frame is a scroll past. |
