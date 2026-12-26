@@ -628,6 +628,27 @@
       ],
       "homepage": "https://github.com/tomerhayundev/skills/tree/main/plugins/blender-render-file",
       "license": "CC-BY-ND-4.0"
+    },
+    {
+      "name": "unreal-master",
+      "description": "Early version: makes drivable and walkable worlds, small houses, film shots and packaged walks in Unreal Engine, with expert guides and checks, and brings models over from Blender. Tried on one Windows computer with Unreal 5.9.0. Run: install, connection, Blender hand-off, a heavy truck, a forest, a small house one can enter, a film render, a packaged walk. Not run: water, weather, sound, game rules, furnished homes, phones. No fresh helper has yet built something with it hands on. Needs Unreal Engine 5.9; Blender, ffmpeg and Python (numpy and OpenCV for the flicker check) for the parts that use them.",
+      "source": "./plugins/unreal-master",
+      "author": {
+        "name": "Tomer Hayun",
+        "url": "https://github.com/tomerhayundev"
+      },
+      "category": "development",
+      "keywords": [
+        "unreal-engine",
+        "unreal",
+        "3d",
+        "game",
+        "vehicle",
+        "cinematic",
+        "blender"
+      ],
+      "homepage": "https://github.com/tomerhayundev/skills/tree/main/plugins/unreal-master",
+      "license": "CC-BY-ND-4.0"
     }
   ],
   "renames": {
