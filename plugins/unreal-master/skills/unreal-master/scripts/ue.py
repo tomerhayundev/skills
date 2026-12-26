@@ -43,7 +43,7 @@ def tool(name, args):
         if c["type"] == "text": out.append(c["text"])
         else:
             os.makedirs("ue_shots", exist_ok=True)
-            f = os.path.abspath("ue_shots/%d.%s" % (time.time() * 1000, c.get("mimeType", "x/bin").split("/")[-1]))
+            f = os.path.abspath("ue_shots/%d.%s" % (time.time() * 1000, {"image/png": "png", "image/jpeg": "jpg", "image/webp": "webp"}.get(c.get("mimeType"), "bin")))
             open(f, "wb").write(base64.b64decode(c["data"])); out.append("FILE " + f)
     return ("TOOL-ERROR " if d["result"].get("isError") else "") + "\n".join(out)
 

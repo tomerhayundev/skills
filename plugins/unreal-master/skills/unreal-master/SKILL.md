@@ -5,7 +5,7 @@ description: Use when someone wants anything made in or with Unreal Engine, in a
 
 # Unreal master
 
-This is version 0.1.0 of the skill. Asked which version is loaded, answer with this line: an installed copy changes only when it is updated.
+This is version 0.1.1 of the skill. Asked which version is loaded, answer with this line: an installed copy changes only when it is updated.
 
 **An early version, 26 December 2026, tried on one Windows computer with Unreal 5.9.0. Run so far in a real editor: the install, the connection, the trip from Blender, a heavy truck on a rough
 road, a forest with light, a walk through the eyes, a film render, scanned ground and stones, a small house one can enter, and a packaged file that opens and can be walked in. Not run: a furnished home, water,
