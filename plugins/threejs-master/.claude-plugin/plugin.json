@@ -1,6 +1,6 @@
 {
   "name": "threejs-master",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "BETA: real-time 3D in the browser with three.js from a raw ask: worlds to walk or ride through, products that turn or come apart on scroll, characters, clear glass and drinks, effects and small games, with a tested WebGPU and WebGL2 kit, experts by field, and checks that open the real page and measure it. Speed on real phones is not measured yet, and faces in profile are still weak.",
   "author": {
     "name": "Tomer Hayun",

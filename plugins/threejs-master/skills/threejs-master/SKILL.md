@@ -6,7 +6,7 @@ description: Use when someone asks for anything three-dimensional that lives in 
 # three.js master
 
 Real-time 3D in the browser that people believe, enjoy using, and can run on their phone.
-**Version 0.1.0, BETA.** Written against three.js 0.188 (r188). Check the installed version first: `references/api-r188.md`.
+**Version 0.1.1, BETA.** Written against three.js 0.188 (r188). Check the installed version first: `references/api-r188.md`.
 
 What beta means here, and what to tell the person when it touches their ask: speed was measured on a desk card only, never on a real phone; a drawn face made in code is good from the front and still weak in profile and with the mouth open, and a fist filling the picture is weak too; realistic people need a model file; the sounds were never judged by ear. In blind tests on three subjects, work made with this skill had the better light and materials and still did not win reliably. So look at the result yourself, harder than usual.
 
@@ -58,6 +58,8 @@ Only the 3D is made here. A whole site belongs to a site skill, which can mount 
 ## The kit
 
 `kit/` is tested code that stands on `WebGPURenderer` and TSL and runs on WebGL2 as well. Copy the folder into the project and import what you need; `kit/README.md` lists it. Use it for what is the same every time (loop, tiers, skies, finish, particles, rigs). Never let it decide the subject or the look: its own numbers are a neutral start, and the mood is yours to set.
+
+The kit is MIT licensed, so it may be changed and shipped in anybody's site; keep `kit/LICENSE` with it.
 
 ```js
 import { createStage, studio, finish } from './kit/index.js';

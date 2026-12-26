@@ -9,6 +9,10 @@ plugins/remotion-video-master/skills/remotion-video-master/assets/music/
 (and its copy in each remotion-video-* specialist) is Sascha Ende's work
 under CC BY 4.0; see the CREDITS.md next to it.
 
+Exception: the code in
+plugins/threejs-master/skills/threejs-master/kit/
+is under the MIT License; see the LICENSE file in it.
+
 =======================================================================
 
 Attribution-NoDerivatives 4.0 International

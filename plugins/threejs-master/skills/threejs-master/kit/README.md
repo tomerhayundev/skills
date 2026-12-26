@@ -1,6 +1,8 @@
 # The kit
 Plain modules, no build step of their own. Needs `three` 0.188 or a version you have checked. Copy the folder, import from `index.js`. Tested by `tests/` in a real browser, on WebGPU and WebGL2.
 
+**Licence: MIT** (`LICENSE` in this folder): copy it into your project, change it, ship it, also commercially; keep the notice with the source. The rest of the skill is CC BY-ND 4.0.
+
 | Module | Gives |
 |---|---|
 | `stage.js` | `createStage(host, build, options)`: renderer, sizes, tiers, loop, calm, seek, first picture without a freeze, `dispose`; `release(root)` |

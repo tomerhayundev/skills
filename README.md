@@ -339,6 +339,8 @@ credit, but not publish changed versions. The exception is the bundled music tra
 `plugins/remotion-video-master/skills/remotion-video-master/assets/music/` (and its copy in each
 `remotion-video-*` specialist), which is Sascha Ende's work under CC BY 4.0 (see its
 [CREDITS.md](plugins/remotion-video-master/skills/remotion-video-master/assets/music/CREDITS.md)).
+The code in `plugins/threejs-master/skills/threejs-master/kit/` is under the MIT License; see its
+[LICENSE](plugins/threejs-master/skills/threejs-master/kit/LICENSE).
 
 The `remotion-video-master` chooser plays ten sample films, published as the `styles-v1` release of this repo and
 all made for a fictional product. The few photos and clips in them are CC0 or public domain, and their fonts are
