@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Ten parts, no motor</title>
+<style>
+  :root { --ink: #18211a; --soft: #2f3c31; }
+  * { box-sizing: border-box; } body { margin: 0; background: #a9b0a3 radial-gradient(circle at 69% 50%, #cbd0c5, #8c958a); color: var(--ink); font: 400 18px/1.5 "Segoe UI Variable Text", "Avenir Next", system-ui, sans-serif; }
+  #view { position: fixed; inset: 0; } main { position: relative; pointer-events: none; }
+  section { height: 210vh; } section:last-child { height: 100vh; } .words { position: sticky; top: 0; height: 100vh; display: grid; align-content: center; padding: 0 7vw; } .words > * { max-width: 21ch; margin: 0; } .words p { max-width: 36ch; margin-top: 18px; color: var(--soft); font-size: 19px; }
+  h1, h2 { font: 600 clamp(38px, 5.2vw, 80px)/1.02 "Segoe UI Variable Display", "Avenir Next", system-ui, sans-serif; letter-spacing: -.025em; text-wrap: balance; } h2 { font-size: clamp(32px, 4vw, 60px); }
+  .low { align-content: end; padding-bottom: 7vh; } a { pointer-events: auto; justify-self: start; margin-top: 28px !important; padding: 15px 26px; border-radius: 10px; background: var(--ink); color: #f2f4ee; text-decoration: none; font-weight: 600; } a:focus-visible { outline: 3px solid #7a3f1d; outline-offset: 3px; }
+  #names { position: fixed; inset: 0; list-style: none; margin: 0; padding: 0; pointer-events: none; font-size: 15px; font-weight: 600; } #names li { position: absolute; left: 0; top: 0; opacity: 0; } #names span { position: absolute; white-space: nowrap; transform: translate(-50%, 0); top: 74px; } #names .up span { top: -98px; } #names span::before { content: ""; position: absolute; left: 50%; width: 1px; height: 26px; background: currentColor; top: -30px; opacity: .55; } #names .up span::before { top: 26px; }
+  #names .side span { top: -4px; transform: none; left: 46px; } #names .side span::before { left: -32px; top: 10px; width: 24px; height: 1px; }
+  @media (max-aspect-ratio: 9/10) { .words, .low { align-content: end; padding: 0 24px max(44px, env(safe-area-inset-bottom)); } .words > *, .words p { max-width: none; } .words p { font-size: 17px; margin-top: 10px; } #names { font-size: 14px; } #names span, #names .up span { top: -11px; transform: none; left: 78px; } #names span::before, #names .up span::before { left: -36px; top: 10px; width: 28px; height: 1px; } }
+  #view img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+</style>
+</head>
+<body>
+<div id="view"><picture><source media="(max-aspect-ratio: 9/10)" srcset="./poster-tall.webp"><img src="./poster-wide.webp" alt=""></picture></div>
+<ul id="names" aria-hidden="true"><li data-part="cup" data-y=".3"><span>Cup</span></li><li class="up" data-part="dial" data-y=".53"><span>Dial</span></li><li data-part="cone" data-y=".72"><span>Cone</span></li><li class="up" data-part="ring" data-y=".7"><span>Ring</span></li><li data-part="body" data-y=".97"><span>Walnut grip</span></li><li class="up" data-part="axle" data-y="1.0"><span>Axle</span></li><li data-part="lid" data-y="1.38"><span>Lid</span></li><li class="side" data-part="crank" data-y="1.36"><span>Crank</span></li></ul>
+<main>
+  <section><div class="words"><h1>Ten parts, no motor.</h1><p>A coffee grinder you turn by hand. Scroll, and it comes apart.</p></div></section>
+  <section><div class="words low"><h2>Open it with no tools.</h2><p>Every part lifts off along one axle. Brush it, put it back.</p></div></section>
+  <section><div class="words"><h2>The cone does the cutting.</h2><p>Beans wedge between the cone and the ring, break, and break again on the way down.</p></div></section>
+  <section><div class="words"><h2>Coarse or fine, by feel.</h2><p>The dial sits under the cone. Wind it up for espresso, down for a slow pour.</p></div></section>
+  <section><div class="words"><h2>Now you turn it.</h2><p>Drag to look around.</p><a href="#top" onclick="scrollTo({top:0});return false">Take it apart again</a></div></section>
+</main>
+<script type="module">import { mount } from './main.js'; mount(document.querySelector('#view'), { label: 'A hand coffee grinder in dark metal, steel and walnut, coming apart into ten parts' });</script>
+</body>
+</html>

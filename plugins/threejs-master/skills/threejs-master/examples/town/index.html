@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Hill town ride</title>
+<style>
+  :root { color-scheme: dark; font: 500 15px/1.35 system-ui, sans-serif; }
+  html, body { margin: 0; height: 100%; background: linear-gradient(#6e86a8, #e2b48c 58%, #6d5a49 58%, #51443a); color: #fff; overscroll-behavior: none; }
+  #view { position: fixed; inset: 0; }
+  .bar { position: fixed; z-index: 2; inset-inline: 0; top: max(12px, env(safe-area-inset-top)); display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; padding-inline: 12px; pointer-events: none; }
+  .set { display: flex; background: #14110ecc; border-radius: 999px; padding: 4px; pointer-events: auto; }
+  button { all: unset; cursor: pointer; padding: 0 15px; min-height: 40px; display: grid; place-items: center; border-radius: 999px; color: #e9e2d6; }
+  button[aria-pressed=true] { background: #f2e6cf; color: #211a12; } button:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+  #hint { position: fixed; z-index: 2; inset-inline: 0; top: calc(max(12px, env(safe-area-inset-top)) + 60px); text-align: center; pointer-events: none; text-shadow: 0 1px 6px #000a; transition: opacity .6s; margin: 0; padding-inline: 16px; }
+  #load { position: fixed; inset: 0; display: grid; place-content: center; text-align: center; transition: opacity .5s; } [data-stage=on] ~ #load { opacity: 0; pointer-events: none; }
+  @media (max-width: 480px) { #hint { top: 118px } }
+  @media (pointer: coarse) { .keys { display: none } } @media (pointer: fine) { .fingers { display: none } }
+  #view img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+</style>
+</head>
+<body>
+<main id="view"><picture><source media="(max-aspect-ratio: 9/10)" srcset="./poster-tall.webp"><img src="./poster-wide.webp" alt=""></picture></main>
+<p id="load" role="status">Laying the cobbles</p>
+<p id="hint"><span class="keys">Arrow keys or W A S D to ride, drag to look round</span><span class="fingers">Drag up to ride, sideways to turn</span></p>
+<nav class="bar" aria-label="Scene">
+  <div class="set" role="group" aria-label="How to travel"><button data-mode="bike" aria-pressed="true">Bike</button><button data-mode="bird" aria-pressed="false">Bird</button></div>
+  <div class="set" role="group" aria-label="Time of day"><button data-sky="afternoon" aria-pressed="false">Day</button><button data-sky="golden" aria-pressed="true">Late sun</button><button data-sky="dusk" aria-pressed="false">Dusk</button><button data-sky="night" aria-pressed="false">Night</button></div>
+</nav>
+<script type="module">
+import { mount } from './main.js';
+const press = (sel, on) => document.querySelectorAll(sel).forEach((b) => b.setAttribute('aria-pressed', b === on));
+const stage = await mount(document.querySelector('#view'), { label: 'A stone hill town by the sea, seen from a bicycle' }).catch((e) => { document.querySelector('#load').textContent = 'This device cannot draw the town.'; throw e; });
+document.querySelectorAll('[data-mode]').forEach((b) => b.onclick = () => { stage.act.setMode(b.dataset.mode); press('[data-mode]', b); stage.invalidate(); });
+document.querySelectorAll('[data-sky]').forEach((b) => b.onclick = () => { stage.act.setSky(b.dataset.sky, !stage.calm); press('[data-sky]', b); stage.invalidate(); });
+const m = document.querySelector(`[data-mode="${stage.query.get('mode')}"]`); if (m) press('[data-mode]', m);
+const s = document.querySelector(`[data-sky="${stage.query.get('sky')}"]`); if (s) press('[data-sky]', s);
+setTimeout(() => { document.querySelector('#hint').style.opacity = 0; }, 7000);
+</script>
+</body>
+</html>

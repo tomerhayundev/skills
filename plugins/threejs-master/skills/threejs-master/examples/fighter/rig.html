@@ -1,0 +1,21 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Fighter, bare rig</title><style>html,body{margin:0;height:100%;background:#5b6470}#view{position:fixed;inset:0}#out{position:fixed;left:12px;bottom:8px;margin:0;font:13px/1.45 ui-monospace,Consolas,monospace;color:#fff;white-space:pre-wrap;max-width:96vw}</style></head>
+<body><main id="view"></main><pre id="out">running</pre><script type="module">
+import * as THREE from 'three/webgpu';
+import { bare, audit, sheet, rng } from '@kit/index.js';
+import { makeBones, ENDS, LIMITS } from './bones.js';
+import { move, begin } from './move.js';
+import { POSES, FACES } from './poses.js';
+// one whole act on bones alone: the strip of it from the side and from the front, and the check.   ?from=0.6&to=5&n=14   ?times=1,1.2,2.5   ?plain without the face   ?show=face: the handles of the head
+const q = new URLSearchParams(location.search);
+const fps = 60, first = 1.1, end = +(q.get('end') ?? 6), frames = [], poses = [], reach = [], b = makeBones(), S = { w: 0, mode: 'idle', t: 0, charge: 0, from: null, pose: { ...POSES.guard }, power: 1 }, R = rng(5); let begun = false;
+for (let i = 0; i <= end * fps; i++) { S.w = i / fps; S.t += 1 / fps; if (!begun && S.w > first) { begun = true; begin(S, 'gather'); } const { pose } = move(S, 1 / fps, { calm: false, held: false, auto: true, R, tremble: 0 }, { throw() {}, launch() {}, rest() {} }); b.pose(pose); frames.push(b.look()); poses.push(pose); reach.push(b.missed); }
+const r = audit(frames, fps, { middle: ['hips', 'spine', 'chest'], ...LIMITS, ground: 0.04, reach }), lines = [`${r.verdict}  ${Object.entries(r.numbers).map(([k, x]) => `${k} ${x.toFixed(2)}`).join('  ')}`, ...r.fail.map((x) => `MEND ${x}`), ...r.note.map((x) => `LOOK ${x}`)];
+document.querySelector('#out').textContent = lines.slice(0, 9).join('\n'); globalThis.__tests = { failed: r.fail.length, lines };
+const times = q.get('times')?.split(',').map(Number), from = +(q.get('from') ?? 0.9), to = +(q.get('to') ?? 4.6), n = times?.length ?? +(q.get('n') ?? 13), fig = (yaw) => (c) => { const k = makeBones().pose(poses[Math.min(poses.length - 1, Math.round((times?.[c] ?? from + (to - from) * c / (n - 1)) * fps))]), g = (q.has('plain') && (k.rig.face = null), bare)(k.rig, { ends: q.has('plain') ? { ...ENDS, head: [0, 0.2, 0.03] } : ENDS, flat: ['handL', 'handR', 'footL', 'footR'] }), o = new THREE.Group(); g.position.y = -0.9; o.add(g); o.rotation.y = yaw * Math.PI / 180; return o; };
+// ?show=face: the head alone, every handle at its end. Row by row: rest, wide, sealed with the jaw down, bared, side; smile, sad, angry, shut, wink; look up left, look down, kiss, brows up, shout
+if (q.get('show') === 'face') {
+  const t = (a) => [a, a], H = [{}, { open: 28 }, { open: 10, seal: 1 }, { bare: 1 }, { open: 9, side: 8 }, { smile: t(0.008), cheek: t(0.005) }, { smile: t(-0.006), brow: t([0.007, -0.004]) }, { brow: t([-0.011, -0.002]), blink: t(0.27) }, { blink: t(1) }, { blink: [1, 0], cheek: [0.005, 0] }, { look: [30, 18] }, { look: [0, -24] }, { reach: 0.01 }, { brow: t([0.009, 0.009]) }, FACES.shout];
+  const one = (h) => { const k = makeBones(), z = [0, 0, 0]; k.pose({ ...POSES.guard, hips: z, hipsRot: z, spine: z, chest: z, neck: z, head: z, look: null, face: h }); const g = bare(k.rig, { ends: {}, thick: 0.012 }), o = new THREE.Group(); g.children.forEach((m) => { m.visible = m.position.y > 1.5; }); g.position.y = -1.62; o.add(g); o.rotation.y = 0.45; return o; };
+  document.querySelector('#out').textContent = ''; await sheet(document.querySelector('#view'), { rows: [0, 1, 2].map((r) => (c) => one(H[r * 5 + c])), yaw: Array(5).fill(0), gap: 0.3, tall: 0.31, zoom: 0.95, ground: '#5b6470', lit: '#ffffff', sun: 3 });
+} else await sheet(document.querySelector('#view'), { rows: [fig(90), fig(25)], yaw: Array(n).fill(0), gap: +(q.get('gap') ?? 1.05), tall: 2, zoom: 0.92, ground: '#5b6470', lit: '#ffffff', sun: 3 });
+</script></body></html>

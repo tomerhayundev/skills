@@ -1,0 +1,15 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Fighter, sheet</title><style>html,body{margin:0;height:100%;background:#8f86b8}#view{position:fixed;inset:0}</style></head>
+<body><main id="view"></main><script type="module">
+import * as THREE from 'three/webgpu';
+import { sheet } from '@kit/index.js';
+import { makeBody } from './body.js';
+import { POSES, FACES } from './poses.js';
+// ?show=head&mood=0,1,2,3   ?show=handL&grip=0,1,2&roll=130   ?show=body&pose=guard,gather,coil,thrust
+const REST0 = { hips: [0, 0, 0], hipsRot: [0, 0, 0], spine: [0, 0, 0], chest: [0, 0, 0], neck: [0, 0, 0], head: [0, 0, 0] };
+const q = new URLSearchParams(location.search), show = q.get('show') ?? 'head', list = (k, d) => (q.get(k) ?? d).split(','), roll = +(q.get('roll') ?? 0) * Math.PI / 180;
+// the parts that hang on one bone, copied and stood round the origin
+const part = (bone, { mood = 0, only = null, lift = 0 }) => { let b; return (c) => { if (!b || bone === 'head') { b = makeBody(true); b.pose({ ...POSES.guard, ...REST0, face: Object.values(FACES)[mood] ?? FACES[mood] }); b.turned(-+list('yaw', '0,35,90,180')[c]); b.group.updateMatrixWorld(true); } const g = new THREE.Group(), h = new THREE.Group(); b.rig.bone[bone].children.filter((k) => k.isMesh).forEach((k, i) => { if ((only !== null && i !== only) || (q.get('without') ?? '').split(',').includes(k.name || '-')) return; const n = k.clone();  n.visible = true; h.add(n); }); h.rotation.z = roll; h.position.y = lift; g.add(h); return g; }; };
+const body = (pose) => () => { const b = makeBody(true), g = new THREE.Group(); b.pose(POSES[pose]); g.add(b.group); b.group.position.y = -0.95; return g; };
+const say = { head: () => ({ rows: list('mood', '0,3').map((m) => part('head', { mood: +m, lift: -0.13 })), gap: 0.38 }), body: () => ({ rows: list('pose', 'guard,gather').map(body), gap: 1.5, tall: 2 }) };
+await sheet(document.querySelector('#view'), say[show]?.() ?? { rows: list('grip', '0,2').map((g) => part(show, { only: +g, lift: -0.06 })), gap: 0.27, yaw: [-90, 0, 90, 180] });
+</script></body></html>

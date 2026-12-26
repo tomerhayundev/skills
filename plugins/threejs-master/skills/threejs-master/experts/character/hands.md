@@ -1,0 +1,27 @@
+# Hands and contact
+
+After the face, the part most looked at. Numbers are for a human hand; other grippers have other joints but the same questions: which parts bend, in what order, what touches.
+
+- **First the arm.** Many bad hands are a wrist bent past 85 degrees, or an arm that ends short of its target. Look at the bare rig before touching a finger.
+- **Finger**: knuckle about 90 degrees, middle joint 100 to 110, end joint 60 to 80, following the middle one at about two thirds. Build from joints and bend angles, so every grip is a row of numbers (`handShape(GRIPS.fist)`).
+- **Only a straight finger spreads.** Bent ones come together and point to the heel of the thumb.
+- **Thumb**: its freedom is at the root, by the wrist. It swings across the palm and faces the fingers.
+- **At rest** a hand is half closed, each finger a little more bent from index to little finger. Flat and open is an effort.
+- **No two fingers alike.** Middle and ring stay together, index and little finger go their own way. Four parallel sausages are the commonest fault.
+- **Blocks, not sausages.** A hand is read by its planes: back, front, side of each finger bone. Build palm and finger bones from blocks with rounded edges (`slab`), only the pads from round shapes. Each joint is a little wider than the bones beside it, each bone narrows to the next, skin hangs as a web between the roots. The knuckles lie on an arc, not in a row, and the fingers fan out from it.
+- **Then the lines inside**, as thin raised strips like those of the face (`handLines(grip, side)`): two creases across each finger, a fold round the ball of the thumb, two or three lines in the palm, short marks on the knuckles, nails. A shape without them stays a glove however good it is. Fewer in a fist: the valleys between the knuckles, the fold and nail of the thumb. Put nothing where skin is folded away.
+- **Shape**: the palm is a wedge, wide at the knuckles, with two pads, the larger at the thumb. Fingers taper by a quarter to a third. Drawn heroes often get hands 10 to 15 percent larger than true.
+- **A fist** is a box, but not a brick: each knuckle stands out as its own round head with a valley beside it, the middle one highest. Each finger closes a few degrees more than the one before it (72, 80, 88, 97 at the knuckle), so from the side they step and do not lie flush. The fingertips press into the palm, so the inside is **full**: from the thumb's side one sees a rolled finger, a fold and flesh, never through it. The filling lies a little deeper than the finger. The thumb lies across the middle bones of index and middle finger, close on them. Flesh fills the corner between thumb and fingers: look there at 45 degrees for a speck of background. The wrist must stay inside its sleeve in every pose.
+- **Know where the kit stops.** Its fist is good enough for a figure in a scene and not for a close view. Four rebuilt versions (planes, more lines, a thumb with two clear bends, pads and a wider wrist) never beat it for certain: five blind judges split over the last one. For a fist that fills the picture take a modelled hand and judge it the same way, or frame the shot on the arm and the face.
+- **Fingers told apart come before clean planes.** We lit a fist as one smooth box, with less shade and fewer lines: calmer, and three blind judges in a row chose the older, busier one, because the new one had turned into a mitten. Keep a line or a valley of shade along every finger, over the knuckle and down the front, and the triangle of shade where the index finger folds.
+- **Open, resting, clawed and closed must differ at a glance**, small. A claw hooks its two outer joints hard while the knuckles stay straight or bend back.
+- **Whose hand?** A child's is short and round with dimples for knuckles; an old one has larger joints, looser skin and more lines on the back; a heavy one has thick roots of the fingers; a slender one long end bones. In the kit a grip carries `thick` and `long`; never stretch the finished hand, that also stretches nails and joints.
+- **Calm the shade along each finger**: light it mostly as a round bar about its bone. Taken true, every pad and joint throws its own band and the finger turns into a caterpillar. In a fist keep the planes.
+- **Between fingers** a line, not a gap and not a melted valley. Store at each point the **difference** of its distances to two neighbouring fingers, with its sign, and draw the line in the material where that passes zero. The smallest distance alone gives a row of dots.
+- **Fingers get joints when a hand grips something or is seen close.** For a figure that only fights or waves, or stands far off, build two or three grips and swap them on a frame of fast movement.
+
+## Taking hold
+Fire, glow or a bright thing in the hands washes them out: turn lamps down on the skin of the hands and let flames begin a hand's width in front of the palms. The hand opens on the way, widest at two thirds. Fingers close from the root out and stop as each part touches, so every one ends at its own angles. Grip firms, then it lifts. Letting go starts at the tips. Pads flatten half a millimetre to two; a thin dark line where skin meets the thing. A bright gap is a floating hand.
+
+## Check
+Each grip from four sides, large, then holding the real thing. Same skin and shade as the face. Fingers can be counted from every side. The fist too: it is the one that gets forgotten, and the one a fighter shows most.
