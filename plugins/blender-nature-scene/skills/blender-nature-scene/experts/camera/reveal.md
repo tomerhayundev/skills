@@ -19,7 +19,8 @@ place. Pick the move that withholds exactly that.
   head=)`, which dims from there. On a dark product raise `head` to .2 or the opening second is black.
 - The first frame already holds something: a gleam, an edge. `reveal_light` starts with its first light partly up;
   a black opening frame is a scroll past.
-- The answer comes by 60% of the shot. Then hold it 1.5-2 s, still drifting.
+- The answer usually comes by 60% of the shot, then holds 1.5-2 s, still drifting. When the ask is "not until the end", keep it for the last
+  1.5-3 s and give every shot before it a new clue, so the wait is a question and not a delay.
 - Pair light with a breath: `reveal_light` plus `push_in(amount=.12, kind="drift")`. Order for glass: both rims, the
   card behind the liquid, top, key, then the wall. With seven lights use `gap=.09, rise=.34`.
 - `rise_over` only hides something when the lens starts below a table edge or a prop: el 0-6 and a near edge in frame.
@@ -40,13 +41,13 @@ place. Pick the move that withholds exactly that.
 - The set must hold for the whole move: `audit` reports `past_set`.
 - **A tested eight-second cut**: pull_out on the shoulder of the bottle, 42 of its 60 frames, so it never shows the
   whole thing; hard cut to black and `reveal_light` with the push (80 frames); cut to the same product in daylight, a
-  16 degree arc that settles (80 frames). Dark to bright is the turn of the story.
+  16 degree arc that settles (80 frames). Dark to bright is the turn of this story.
   Same product, same set, and that one change of light is the story: with a new backdrop or time of day at each cut
   it reads as pasted clips.
 
 ## Jewellery-style studio reveal
 
-For a launch that should feel expensive: one dark set, one light plan, **several cameras and real cuts**. One camera that only
+One tested way to make a launch feel expensive (others: [asks](asks.md), "Like the big brands"): one dark set, one light plan, **several cameras and real cuts**. One camera that only
 backs away was rejected by an owner as flat; seven cameras round the same piece were not. `cam.cut_list(shots, lights,
 streak)` gives every shot its own frames, camera and light levels, `cam.render_cuts` renders them.
 

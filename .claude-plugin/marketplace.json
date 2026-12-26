@@ -555,6 +555,31 @@
       "license": "CC-BY-ND-4.0"
     },
     {
+      "name": "blender-living-subject",
+      "description": "Animals, people, creatures and mascots that act, built, furred, rigged, animated and rendered in Blender, with the action and the props the same from shot to shot. Single-purpose specialist of blender-master, which covers every kind of job.",
+      "source": "./plugins/blender-living-subject",
+      "author": {
+        "name": "Tomer Hayun",
+        "url": "https://github.com/tomerhayundev"
+      },
+      "category": "development",
+      "keywords": [
+        "blender",
+        "3d",
+        "render",
+        "product-shot",
+        "animation",
+        "cycles",
+        "glb",
+        "ai-video",
+        "depth-pass",
+        "cc0-assets",
+        "living-subject"
+      ],
+      "homepage": "https://github.com/tomerhayundev/skills/tree/main/plugins/blender-living-subject",
+      "license": "CC-BY-ND-4.0"
+    },
+    {
       "name": "blender-ai-passes",
       "description": "Blender passes for image and video models: grey-box previs, depth, clay, normal and mask, with the prompt and a measurement of what came back. Single-purpose specialist of blender-master, which covers every kind of job.",
       "source": "./plugins/blender-ai-passes",

@@ -1613,13 +1613,14 @@ def light_link(light, only=None, exclude=None):
 # QA gate (numbers before "done")
 
 
-def qa(objs, floor_z=0.0, tol=0.002, round_trip=False):
+def qa(objs, floor_z=0.0, tol=0.002, round_trip=False, hangs=False):
     """Checks a delivered or imported model in numbers: on the floor or floating, unapplied or negative scale,
     open or non-manifold edges, inside-out parts, empty material slots, data maps tagged as colour, missing
     texture files, triangle count. Returns {"pass": bool, "errors": [...], "warnings": [...], "stats": {...}}.
     Fix every error, explain every accepted warning, then look at it. round_trip=True for a file read back from
     GLB or FBX: those split vertices at every UV and normal seam, so open edges are counted, not warned about;
-    judge watertightness on the source mesh."""
+    judge watertightness on the source mesh. hangs=True: it is held from above or on a wall, so it is not asked to stand on the floor;
+    look yourself that whatever holds it is there and touches it."""
     import bmesh
 
     errors, warns, stats = [], [], {"tris": 0, "objects": 0}
@@ -1674,7 +1675,7 @@ def qa(objs, floor_z=0.0, tol=0.002, round_trip=False):
                         for l in nt.links if l.from_node == n)
                     if data_in and img.colorspace_settings.name not in {"Non-Color", "Raw", "Linear Rec.709", "Generic Data"}:
                         errors.append(f"{slot.material.name}: {img.name} feeds a data input but is tagged {img.colorspace_settings.name}")
-    if low < math.inf and abs(low - floor_z) > tol:
+    if not hangs and low < math.inf and abs(low - floor_z) > tol:
         (errors if low > floor_z else warns).append(f"lowest point at z={low:.4f}, floor at {floor_z}: "
                                                     + ("floats" if low > floor_z else "sinks into the floor"))
     return {"pass": not errors, "errors": errors, "warnings": warns, "stats": stats}

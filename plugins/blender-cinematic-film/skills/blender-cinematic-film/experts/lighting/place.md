@@ -1,6 +1,7 @@
 # Light in a place: table, kitchen, shelf, living room
 
 One light has to explain itself: a window, a lamp, a door. Everything else is the room answering.
+For a shot that shows the place itself, build the room (`kit.corner`, [indoor](../environment/indoor.md)); the lamps below are for close sets.
 
 - **Window** `light.window(loc, target, w, h, strength, k)`: pane, glazing bars and the wall round it. Stand it to the
   side and a little behind the product (camera's 9 to 10 o'clock), 1-1.5 m away, sill at product height. From behind

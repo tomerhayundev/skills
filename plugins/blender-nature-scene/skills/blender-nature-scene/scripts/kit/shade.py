@@ -335,6 +335,25 @@ def stone(name, base="#8b857c", rough=0.78, scale=1.0, speck=0.5):
     return m.done(m.bsdf(col, m.f("ADD", rough - 0.06, m.f("MULTIPLY", big, 0.14)), m.bump(h, 0.0011, 0.75), Specular_IOR_Level=0.22))
 
 
+def painted(name, base="#a92f1c", under="#c99a62", wear=1.0, rough=0.5):
+    """Brushed paint on wood: strokes along the grain, a tone that drifts, corners rubbed down to bare wood. For toys,
+    offcuts, frames, furniture. wear 0 is new, 2 is an old toy."""
+    m, b, u = Mat(name), _c(base), _c(under)
+    v = m.coord()
+    stroke = m.noise(m.coord((90, 90, 7)), 9, 4, 0.6)
+    bev, geo, dot = m.n("Bevel", samples=6), m.n("NewGeometry"), m.n("VectorMath", operation="DOT_PRODUCT")
+    bev.inputs["Radius"].default_value = 0.0022
+    m.L.new(bev.outputs[0], dot.inputs[0])
+    m.L.new(geo.outputs["Normal"], dot.inputs[1])
+    edge = m.remap(dot.outputs["Value"], 0.995, 0.86)
+    chip = m.remap(m.noise(v, 190, 5, 0.7), 0.60 - 0.12 * wear, 0.66 - 0.12 * wear)
+    bare = m.f("MAXIMUM", m.f("MULTIPLY", edge, chip), m.f("MULTIPLY", m.remap(m.noise(v, 60, 6, 0.75), 0.735, 0.75), min(1.0, wear)))
+    col = m.mix(m.noise(v, 14, 4), _mul(b, 0.80), tuple(min(1, x * 1.12) for x in b))
+    grain = m.mix(m.noise(m.coord((60, 60, 4)), 6, 5, 0.6), _mul(u, 0.65), _mul(u, 1.1))
+    h = m.f("SUBTRACT", m.f("MULTIPLY", stroke, 0.5), m.f("MULTIPLY", bare, 0.9))
+    return m.done(m.bsdf(m.mix(bare, col, grain), m.f("ADD", rough, m.f("MULTIPLY", bare, 0.25)), m.bump(h, 0.00025, 0.8), Specular_IOR_Level=0.4))
+
+
 def plaster(name, base="#d9cfc1", rough=0.88, trowel=0.6):
     """Hand-trowelled lime plaster or microcement: broad overlapping strokes, chalky tone drift, a few pin holes."""
     m, b = Mat(name), _c(base)
@@ -568,6 +587,104 @@ def leather(name, base="#5b3a26", rough=0.46, grain=1.0, creases=None):
     return m.done(m.bsdf(col, r, m.bump(h, 0.00022, 0.75), Specular_IOR_Level=0.45))
 
 
+def hide(name, base="#746a60", size=0.05, deep=0.006, dust=0.5, dust_tone="#96806a", wet=0.0, rough=0.72, tint=None, rest=None, squash=(0.6, 0.6, 1.8), dark=0.3):
+    """Thick bare hide (elephant, rhino, hippo, tortoise, an old hand at a small size): long wrinkles that wander and end (lines, never cells), two finer nets of small plates between them, each broken and uneven, dust that lies on the plates and not in the creases.
+    size: a middle-sized plate in metres; deep: the deepest crease in metres; squash: how plates and wrinkles are drawn out on this animal (they lie across the way the skin is pulled). dark: how much light a crease loses; past .4 it is dried mud.
+    Measure a plate on a close photo before you set size: an elephant's are one to two centimetres (size .02), not five. wet 0 to 1: dark, smooth, glossy.
+    tint: name of a colour attribute (skinned.Body gives "tint") instead of base; rest: name of the attribute with the places at rest ("rest"): without it the creases swim over a moving body.
+    An even net of cells reads as a football or a dry lake: that is why each net is faded by its own patches, and why the big folds belong into the mesh (flesh.folds)."""
+    m, b = Mat(name), _c(base)
+    if rest:
+        q = m.n("Attribute")
+        q.attribute_name = rest
+        v = q.outputs["Vector"]
+    else:
+        v = m.coord()
+    # bend space first, so that no crease runs straight
+    w = m.n("VectorMath", operation="ADD")
+    k = m.n("VectorMath", operation="SCALE")
+    nn = m.n("TexNoise")
+    nn.inputs["Scale"].default_value, nn.inputs["Detail"].default_value = 0.45 / size, 4
+    m.L.new(v, nn.inputs["Vector"])
+    half = m.n("VectorMath", operation="SUBTRACT")
+    m.L.new(nn.outputs["Color"], half.inputs[0])
+    half.inputs[1].default_value = (0.5, 0.5, 0.5)
+    m.L.new(half.outputs[0], k.inputs[0])
+    k.inputs["Scale"].default_value = size * 1.7
+    m.L.new(v, w.inputs[0])
+    m.L.new(k.outputs[0], w.inputs[1])
+    w = w.outputs[0]
+    mp = m.n("Mapping")
+    m.L.new(w, mp.inputs["Vector"])
+    mp.inputs["Scale"].default_value = squash
+    long_ = mp.outputs[0]
+    net = lambda at, s, wide: m.remap(m.voronoi(at, 1 / s, "DISTANCE_TO_EDGE"), 0.0, wide, 1.0, 0.0)        # 1 in the crease
+    patch = lambda s, lo, hi: m.remap(m.noise(v, 1 / s, 3, 0.6), lo, hi)
+    far = m.n("Mapping")
+    m.L.new(long_, far.inputs["Vector"])
+    far.inputs["Scale"].default_value = (0.55, 0.55, 1.3)
+    line = lambda s, wide: m.remap(m.f("ABSOLUTE", m.f("SUBTRACT", m.noise(far.outputs[0], 1 / s, 3, 0.5), 0.5)), 0.0, wide, 1.0, 0.0)      # where a noise passes its middle: a wrinkle that wanders, forks and ends
+    c1 = m.f("MULTIPLY", m.f("MAXIMUM", line(size * 7, 0.016), m.f("MULTIPLY", line(size * 3.2, 0.028), 0.7)), patch(size * 14, 0.36, 0.58))
+    c2 = m.f("MULTIPLY", net(long_, size * 0.75, 0.10), m.remap(m.noise(v, 1 / (size * 5), 3, 0.6), 0.32, 0.62, 0.25, 1.0))
+    c3 = m.f("MULTIPLY", net(w, size * 0.22, 0.16), patch(size * 3, 0.35, 0.65))
+    crease = m.f("MAXIMUM", c1, m.f("MULTIPLY", c2, 0.7))
+    col = b
+    if tint:
+        t = m.n("Attribute")
+        t.attribute_name = tint
+        col = t.outputs["Color"]
+    big, mid = m.noise(v, 0.11 / size, 5, 0.6), m.noise(v, 1.1 / size, 4, 0.6)
+    col = m.hsv(col, 0.5, 1.0, m.remap(m.f("ADD", big, m.f("MULTIPLY", mid, 0.4)), 0.45, 0.95, 0.72, 1.22))
+    lies = m.f("MULTIPLY", m.f("MULTIPLY", m.f("SUBTRACT", 1.0, crease), m.remap(m.noise(v, 0.16 / size, 5, 0.65, 0.5), 0.42, 0.66)), dust * (1 - wet))
+    col = m.mix(lies, col, _c(dust_tone))
+    col = m.hsv(col, 0.5, 1.0, m.remap(crease, 0, 1, 1.0, 1.0 - dark))                                          # little light comes out of a crease
+    if wet:
+        col = m.hsv(col, 0.5, 1.0 + 0.15 * wet, 1 - 0.45 * wet)
+    h = m.f("SUBTRACT", m.f("MULTIPLY", m.noise(v, 5 / size, 3), 0.10), m.f("ADD", m.f("ADD", c1, m.f("MULTIPLY", c2, 0.55)), m.f("MULTIPLY", c3, 0.16)))
+    r = m.f("ADD", m.remap(mid, 0.3, 0.7, rough - 0.10, rough + 0.10), -0.42 * wet)
+    return m.done(m.bsdf(col, r, m.bump(h, deep, 0.9), Specular_IOR_Level=0.35 + 0.15 * wet, Coat_Weight=0.5 * wet, Coat_Roughness=0.12))
+
+
+def iris(name="Iris", ring="#0e0704", colour="#3a2414", inner="#5a3a1e", white="#8d7468", pupil=0.36, vein=0.4):
+    """The inside of an eye for kit/eyes.ball (its `polar` as the attribute "eye": 1 at the rim of the iris): deep pupil, a paler ring round it, fibres, a dark outer ring, then the white, which is never white: greyish pink, darker towards the corners.
+    pupil: share of the iris (.25 in sun, .5 in the dark). Returns the material and the pupil's node: key `node.outputs[0].default_value`, a pupil is never of one size."""
+    m = Mat(name)
+    at = m.n("Attribute")
+    at.attribute_name = "eye"
+    xyz = m.n("SeparateXYZ")
+    m.L.new(at.outputs["Vector"], xyz.inputs[0])
+    r = xyz.outputs[0]
+    size = m.n("Value")
+    size.outputs[0].default_value = pupil
+    way = m.n("CombineXYZ")
+    m.L.new(m.f("MULTIPLY", r, 0.35), way.inputs[0])
+    m.L.new(xyz.outputs[1], way.inputs[1])
+    m.L.new(xyz.outputs[2], way.inputs[2])
+    fibre = m.f("ADD", m.f("MULTIPLY", m.noise(way.outputs[0], 11, 4, 0.7), 0.7), m.f("MULTIPLY", m.noise(way.outputs[0], 34, 2), 0.3))
+    k = m.f("DIVIDE", m.f("SUBTRACT", r, size.outputs[0]), m.f("SUBTRACT", 1.0, size.outputs[0]))                 # 0 at the pupil, 1 at the rim
+    k = m.f("ADD", k, m.f("MULTIPLY", m.f("SUBTRACT", fibre, 0.5), 0.35))
+    col = m.mix(m.remap(k, 0.10, 0.55), _c(inner), _c(colour))
+    col = m.hsv(col, 0.5, 1.0, m.remap(fibre, 0.3, 0.7, 0.45, 1.6))
+    col = m.mix(m.remap(k, 0.62, 0.98), col, _c(ring))
+    vn = m.remap(m.voronoi(way.outputs[0], 3.2, "DISTANCE_TO_EDGE"), 0.0, 0.05, vein, 0.0)
+    out = m.mix(vn, m.hsv(_c(white), 0.5, 1.0, m.remap(r, 1.0, 2.0, 1.05, 0.45)), _c("#6e2a20"))
+    col = m.mix(m.remap(r, 0.97, 1.07), col, out)
+    col = m.mix(m.remap(m.f("SUBTRACT", r, size.outputs[0]), -0.02, 0.02), _c("#010101"), col)
+    return m.done(m.bsdf(col, 0.45, m.bump(fibre, 0.0002, 0.5), Specular_IOR_Level=0.0)), size
+
+
+def cornea(name="Cornea"):
+    """The wet clear outside of an eye, and the line of water on the lid: glass that lets light through to the iris without making a black shadow."""
+    m = Mat(name)
+    g, t, w = m.n("BsdfGlass"), m.n("BsdfTransparent"), m.n("LightPath")
+    g.inputs["IOR"].default_value, g.inputs["Roughness"].default_value = 1.376, 0.0
+    x = m.n("MixShader")
+    m.L.new(w.outputs["Is Shadow Ray"], x.inputs[0])
+    m.L.new(g.outputs[0], x.inputs[1])
+    m.L.new(t.outputs[0], x.inputs[2])
+    return m.done(x.outputs[0])
+
+
 # ------------------------------------------------------------------------------------------------ made and grown
 
 
@@ -739,6 +856,37 @@ def library(kind, aid):
         if os.path.exists(p):
             with open(p, encoding="utf8") as fh:
                 return json.load(fh)
+    return _station(kind, aid)
+
+
+def _station(kind, aid):
+    """The same asset from a render station's own store, when the job named it (`assets`): a manifest made from the
+    files as they lie there. None anywhere else."""
+    import json
+
+    try:
+        import house_scene
+    except ImportError:
+        return None
+    for src in ("polyhaven", "ambientcg"):
+        try:
+            d = house_scene.asset(f"{src}:{aid}")
+        except (FileNotFoundError, ValueError):
+            continue
+        man = {}
+        try:
+            man = json.loads((d.parent / "manifest.json").read_text(encoding="utf8"))
+        except (OSError, ValueError):
+            pass
+        fs = sorted(p for p in d.rglob("*") if p.is_file())
+        low = [(p, p.name.lower()) for p in fs]
+        find = lambda ext, *keys: next((str(p) for k in keys for p, n in low if k in n and n.endswith(ext)), None)
+        pic = (".jpg", ".jpeg", ".png", ".exr", ".tif")
+        files = dict(color=find(pic, "_diff", "_color", "_col_", "albedo"), normal=find(pic, "nor_gl", "normalgl"), rough=find(pic, "_rough", "roughness"),
+                     disp=find(pic, "_disp", "displacement"), ao=find(pic, "_ao", "ambientocclusion"), gltf=find((".gltf", ".glb"), ""), hdri=find((".hdr", ".exr"), ""))
+        files = {k: v for k, v in files.items() if v}
+        print("ASSET", f"{src}:{aid}", sorted(files), flush=True)
+        return dict(man, id=f"{src}:{aid}", files=files)
     return None
 
 
@@ -874,3 +1022,33 @@ def scan(name, aid, size=None, turn=0, tint=None, value=1.0, sat=1.0, bump=1.0, 
     ob["px_per_m"] = ct.image.size[0] / size
     ob["source"] = man.get("page", aid)
     return ob
+
+
+def gate(mat, below=True, rag=0.010, scale=130.0, detail=3.0, bead=0.0):
+    """Let a material exist only below (or above) a height that moves: raw clay growing up through dust, glaze running down a
+    cup, paint, a dip, frost. Returns the socket that holds the height in object metres: set its `default_value` each frame.
+    rag: how uneven the edge is, in metres (subtract half of it from the level). scale 130 with detail 3 is a crumbling edge;
+    scale 60 with detail 0 and rag 0.02 runs in drips. Make the upper layer a copy of the object 0.3-0.5 mm fatter.
+    bead: metres of roll at that edge (0.0006 for glaze), so a liquid ends in a round lip and not in a cut."""
+    t = mat.node_tree
+    o = next(n for n in t.nodes if n.type == "OUTPUT_MATERIAL")
+    src = o.inputs[0].links[0].from_socket
+    x, clear, g, sp, no, a, b, lv = (t.nodes.new("ShaderNode" + k) for k in ("MixShader", "BsdfTransparent", "TexCoord", "SeparateXYZ", "TexNoise", "Math", "Math", "Value"))
+    no.inputs["Scale"].default_value, no.inputs["Detail"].default_value = scale, detail
+    a.operation, b.operation = "MULTIPLY_ADD", "LESS_THAN" if below else "GREATER_THAN"
+    a.inputs[1].default_value = rag
+    for p, q in ((g.outputs["Object"], sp.inputs[0]), (g.outputs["Object"], no.inputs["Vector"]), (no.outputs[0], a.inputs[0]), (sp.outputs["Z"], a.inputs[2]), (a.outputs[0], b.inputs[0]), (lv.outputs[0], b.inputs[1]), (b.outputs[0], x.inputs[0]), (clear.outputs[0], x.inputs[1]), (src, x.inputs[2]), (x.outputs[0], o.inputs[0])):
+        t.links.new(p, q)
+    if bead:
+        d, e, bp = t.nodes.new("ShaderNodeMath"), t.nodes.new("ShaderNodeMapRange"), t.nodes.new("ShaderNodeBump")
+        d.operation, e.interpolation_type = "SUBTRACT", "SMOOTHERSTEP"
+        e.inputs[1].default_value, e.inputs[2].default_value = 0.0, 0.0035 if not below else -0.0035
+        bp.inputs["Strength"].default_value, bp.inputs["Distance"].default_value = 1.0, bead
+        for p, q in ((a.outputs[0], d.inputs[0]), (lv.outputs[0], d.inputs[1]), (d.outputs[0], e.inputs[0]), (e.outputs[0], bp.inputs["Height"])):
+            t.links.new(p, q)
+        pr = next(n for n in t.nodes if n.type == "BSDF_PRINCIPLED")
+        for k in ("Normal", "Coat Normal"):
+            if pr.inputs[k].is_linked and not bp.inputs["Normal"].is_linked:
+                t.links.new(pr.inputs[k].links[0].from_socket, bp.inputs["Normal"])
+            t.links.new(bp.outputs[0], pr.inputs[k])
+    return lv.outputs[0]

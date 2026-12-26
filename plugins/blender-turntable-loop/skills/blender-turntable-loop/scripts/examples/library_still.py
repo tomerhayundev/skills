@@ -62,7 +62,7 @@ cam = bm.camera(location=(0.35, -1.6, 0.75), target=(0, 0, 0.36), lens=70, fstop
 bm.frame(cam, meshes + [plinth], margin=1.25)
 
 note = {"blender": bpy.app.version_string, "device": dev, "samples": samples, "renders": [],
-        "assets": [], "made_in_3d": ["plinth shape", "backdrop", "lights", "camera"], "ai": [], "real_footage": []}
+        "assets": [], "made_in_3d": ["plinth shape", "backdrop", "lights", "camera"], "real_footage": []}
 for f in glob.glob(os.path.join(os.path.dirname(model), "manifest.json")) + glob.glob(os.path.join(texdir, "manifest.json")) + \
         glob.glob(os.path.join(os.path.dirname(hdri), "manifest.json")):
     m = json.load(open(f, encoding="utf-8"))

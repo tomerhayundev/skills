@@ -36,7 +36,9 @@ shade.scan("Wall", "plastered_wall_04", 1.6, tint="#8f8a7a", fallback=shade.plas
 
 - **Knit:** rows that drift, yarn that changes tone by the row. A perfect dot grid is the first thing named.
 - **Leather:** folds across the strap (`leather(creases="Y")`), a thread that sinks at each end, one grain on all parts.
-- **Ceramic:** the handle and the body are one piece: `props.fuse([body, handle])` gives the fillet of real clay.
+- **Ceramic:** the handle and the body are one piece: `props.fuse([body, handle])` gives the fillet of real clay. Every channel, step, foot and recess has rolled lips: clay leaves a mould and glaze pools, so where two
+  surfaces meet there is a radius of one to three millimetres on both sides, and the light runs over it as a soft band. A channel with cut edges reads as milled plastic. What is poured into it stays below the lip, so that the roll is seen.
+- **Any made thing**: ask how it was made, and give each edge the radius that way of making leaves: pressed or cast 1 to 3 mm, moulded plastic .3 to 1, sheet metal its own thickness, sawn wood .3 and sanded 1 to 2, cut stone .5. The inner edges as well as the outer ones: a `bevel` on the outline alone leaves every recess sharp.
 - **Print:** one layer, laid with `props.stick`. An extruded letter pressed on a wall has two skins in one place
   and breaks into flakes.
 - **Dust:** `props.dust(product, 220, fibres=2)`. On black gloss use half.
@@ -65,8 +67,13 @@ paper at 82%, which reads grey and rendered), and `neutral` takes about half of 
 surfaces, so one warm tint does not cover everything. Set `neutral=0` for a sunset or a candle, `white=0` for a
 picture that is meant to be dim. Grain stays at .0022 with almost no colour: measured on real product photos, ours had
 been four times too grainy and eight times too colourful in the grain.
+**A room with one low sun**: `finish.develop(f, **finish.ROOM, seed=i)`. No white lift, no neutral pull, no sharpening: they flatten its dark side.
 **Clips**: `L = finish.look(best_frame)` once, then `finish.develop(f, look=L, seed=i)` for every frame, or
 brightness breathes. Check any still against real photographs with `scripts/photo_stats.py`.
+
+**A scanned model has pixels too.** Open its colour sheet before it goes near the camera. A set of ten stones on one 2K sheet leaves each a few hundred pixels: fine far away, mush as a seat or in the foreground.
+There take a model with a sheet of its own. Two more signs: streaks running down steep sides (stretched or badly scanned), and a flat place made by pushing bumps down, which smears its rim:
+use a larger stone and search for a spot that is flat already. Then bring its colour to the stones around it, or it reads as pasted in.
 
 **Look at a scan flat before it becomes a table.** Some veneer pictures hold two boards of different tone with a hard
 seam between them (`oak_veneer_01` does): it lands under the product as a line. Take an even one, or move it with

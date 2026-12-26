@@ -12,6 +12,7 @@ natural order and listed. Exits non-zero with ffmpeg's message if anything fails
 """
 import argparse
 import glob
+import json
 import math
 import os
 import re
@@ -49,6 +50,10 @@ def main():
     ap.add_argument("--crf", type=int, default=16)
     ap.add_argument("--cols", type=int, default=0, help="sheet columns (default 4; the layer ladder reads best in one row)")
     ap.add_argument("--sheet-only", action="store_true", help="only the contact sheet (layer stills, a board)")
+    ap.add_argument("--music", help="a music file, cut to the film with a one second fade at the end")
+    ap.add_argument("--cues", help='a JSON list of sounds: [{"file": "click.wav", "frame": 74, "gain": 0.8, "lead": 8}, ...]; frame counts from '
+                    '1 as in the frames folder, lead starts it that many frames early (a sound before its picture)')
+    ap.add_argument("--music-gain", type=float, default=0.8)
     a = ap.parse_args()
 
     files = sorted(glob.glob(os.path.join(a.frames, "*.png")), key=natural)
@@ -79,7 +84,27 @@ def main():
         vf = ("scale=trunc(iw/2)*2:trunc(ih/2)*2:out_color_matrix=bt709:out_range=tv,"
               "setparams=colorspace=bt709:color_primaries=bt709:color_trc=bt709:range=tv,format=yuv420p")
         gop = max(1, round(a.fps / 2))
-        cmd += ["-i", pattern, "-c:v", "libx264", "-profile:v", "high", "-crf", str(a.crf), "-vf", vf,
+        cmd += ["-i", pattern]
+        sec, first = len(files) * (a.loop + 1) / a.fps, start if seq else 1
+        cues = json.load(open(a.cues, encoding="utf-8")) if a.cues else []
+        if a.music or cues:
+            tracks, chain = [], []
+            if a.music:
+                cmd += ["-i", a.music]
+                chain.append(f"[1:a]atrim=0:{sec:.3f},aresample=48000,aformat=channel_layouts=stereo,volume={a.music_gain},"
+                             f"afade=t=out:st={max(0, sec - 1):.3f}:d=1[s0]")
+                tracks.append("[s0]")
+            here = os.path.dirname(os.path.abspath(a.cues)) if a.cues else ""
+            for c in cues:
+                i = len(tracks) + 1
+                cmd += ["-i", os.path.join(here, c["file"])]
+                ms = max(0, round((c["frame"] - first - c.get("lead", 0)) / a.fps * 1000))
+                chain.append(f"[{i}:a]aresample=48000,aformat=channel_layouts=stereo,volume={c.get('gain', 1)},adelay={ms}:all=1[s{i - 1}]")
+                tracks.append(f"[s{i - 1}]")
+            chain.append("".join(tracks) + f"amix=inputs={len(tracks)}:normalize=0:duration=longest,loudnorm=I=-16:TP=-1.5:LRA=11,"
+                         f"aresample=48000,apad,atrim=0:{sec:.3f}[mix]")
+            cmd += ["-filter_complex", ";".join(chain), "-map", "0:v", "-map", "[mix]", "-c:a", "aac", "-b:a", "192k"]
+        cmd += ["-c:v", "libx264", "-profile:v", "high", "-crf", str(a.crf), "-vf", vf,
                 "-g", str(gop), "-bf", "2", "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709",
                 "-color_range", "tv", "-movflags", "+faststart", out]
         run(cmd)

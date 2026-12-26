@@ -13,7 +13,7 @@ Status: full
 
 The place in nature is the subject. Not when a product stands in it to be sold (product in a place). These builders
 work close to the ground and in front of it (leaves to boulders, dunes and a line of firs behind); wide mountain
-landscapes, skies full of clouds and modelled animals are outside what is ready here: say so.
+landscapes, skies full of clouds are outside what is ready here: say so. An animal that acts: living subject.
 
 ## Brief
 

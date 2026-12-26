@@ -54,6 +54,7 @@ degrees. Open the source only when a line here is not enough.
 - `clay_pass()` Plain grey clay under the scene's own lights: shapes and light only, the cleanest control for a video or picture model that must keep form and camera but invent the materials.
 - `depth_pass(near, far, inverse=True)` Depth as grey, near = white, far = black, over ONE fixed range (metres from the camera) for the whole clip so values never pump between frames.
 - `normal_pass()` Camera-space normals as colour (the usual normal-map control: x red, y green, z blue, mapped 0-1).
+- `mask_pass(objs)` White for the given objects, black for everything else (a matte for inpainting or compositing).
 - `depth_range(cam, objs, pad=0.05)` near/far (metres) that cover the objects from this camera, for depth_pass.
 - `essentials_group(name, kind='compositing')` Append a node group that ships with Blender (5.2+ Essentials): compositing 'Film Grain', 'Vignette', 'Sensor Noise', 'Split Toning', 'Tune Image'; geometry 'Scatter on Surface', 'Randomize Transforms'.
 - `post(grain=0.0, vignette=0.0)` The last few percent, in the compositor: film grain 0.04-0.08 (visible only at full size; 0.15+ reads as noise and washes the picture out) and a vignette 0.4-0.6 (draws the eye to the centre).
@@ -66,7 +67,7 @@ degrees. Open the source only when a line here is not enough.
 - `wrap_label(ob, image_path, z0, height, body=None, turns=1.0, rotation_deg=0.0, label_rough=0.3)` Print a label image round a can, bottle or jar (an object turned round Z): the image wraps `turns` times round the body, from height z0 for `height` metres (object space); above and below it the body material shows (default brushed aluminium).
 - `handheld(cam, amount=0.3, speed=1.0)` Subtle handheld sway: noise on the camera's rotation (degrees-scale `amount`, 0.2-0.5 reads as a person, over 1 looks shaky).
 - `light_link(light, only=None, exclude=None)` Light only some objects (`only`) or everything but some (`exclude`): a rim that must not hit the backdrop, a strong key that washes out a glossy floor.
-- `qa(objs, floor_z=0.0, tol=0.002, round_trip=False)` Checks a delivered or imported model in numbers: on the floor or floating, unapplied or negative scale, open or non-manifold edges, inside-out parts, empty material slots, data maps tagged as colour, missing texture files, triangle count.
+- `qa(objs, floor_z=0.0, tol=0.002, round_trip=False, hangs=False)` Checks a delivered or imported model in numbers: on the floor or floating, unapplied or negative scale, open or non-manifold edges, inside-out parts, empty material slots, data maps tagged as colour, missing texture files, triangle count.
 - `check(path, data=False)` Numbers to read beside your own look at the picture: mean brightness, share of near-black and clipped pixels.
 - `save_blend(path, pack=False)` Save the scene.
 - `render_audit(animation=None)` Read an opened .blend the way a render artist would before pressing Render: engine and device, samples and noise, denoiser, colour view, size, frame range and rate, output, camera, missing files, hidden-but-rendering surprises.
@@ -88,6 +89,8 @@ degrees. Open the source only when a line here is not enough.
 ## kit.cam
 
 - `ease(t, kind='smooth')` 0-1 to 0-1.
+- `roll_ease(t, start=0.35, rise=0.22, end=0.1)` 0-1 to 0-1 as a pushed dolly runs: already rolling at the cut, up to speed early, a long run-out, and still creeping at the last frame.
+- `leave(t, at0, at1, aim0, aim1, lag=0.09, **k)` Leaving a detail for the whole place, moved by a person and not by a curve.
 - `place_at(c, dist, az, el)` A point `dist` from c.
 - `hero(objs, lens=85, az=-25, el=8, fill=0.62, fstop=8, at=(0.5, 0.48), roll=0.0, focus=None, name='Camera', floor=0.004)` The still that sells: the subject spans `fill` of the frame's tighter side with its middle at `at` (0-1, from the bottom left), focus on its nearest face.
 - `at(cam, u, v, dist)` The world point `dist` metres in front of the lens that lands at picture (u, v), 0-1 from the bottom left: for placing a background lamp, a tree, a second product by where it should be seen.
@@ -105,13 +108,20 @@ degrees. Open the source only when a line here is not enough.
 - `snap_ramp(cam, objs, start, frames, degrees=110, closer=0.45)` The advert's signature: whips round, hangs on the product, leaves.
 - `reveal_light(lights, start, frames, order=None, gap=0.18, rise=0.5, kind='smooth', final=1.0, head=0.12)` The product comes out of the dark: lights fade up one after another.
 - `dim(lights, frames, level)` Key any lamp or light card over time: level(f) gives 0-1 of the brightness it has now.
+- `cut_list(shots, lights=None, streak=None, apart=1000)` Several cameras in one set, each shot in its own block of frames, so motion blur and keys never cross a cut.
+- `play(rows, act, fps=None)` Lets everything that moves by itself run through a `cut_list`: calls act(frame, second) for every frame that will be drawn, with the film's own running second, and once beyond both ends of every shot, so that blur is right there too.
+- `beats(bpm, counts, fps=None)` Shot lengths in seconds from a rhythm: counts in beats ([2, .5, .5, 1, 4]) at `bpm`, rounded to whole frames without drifting from the music.
+- `dolly_zoom(t, dist, lens0, lens1, kind='smooth')` The subject keeps its size while the room behind it swells or falls away: {'lens', 'dist'} at t (0-1) for a `cut_list` move.
+- `snap(t, over=0.06)` An ease that arrives fast, goes `over` (a share of the travel) too far and settles: playful things, never jewellery.
+- `glass(cam, squeeze=1.0, blades=0, turn=0.0, fstop=None)` The character of the lens.
+- `focus_plane(cam, point, normal, fstop=None, frame=None)` A tilting lens: focus lies on any plane through `point` (world) with this `normal`, not only straight across the view.
+- `film(shots, out, mode='board', lights=None, streak=None, every=2, board=(0.08, 0.36, 0.64, 0.92), lane=0, lanes=1, small=34, samples=(32, 20, 96), ...)` `cut_list` + `render_cuts` in the three passes every film goes through.
+- `render_cuts(rows, folder, every=1, lane=0, lanes=1, only=None)` Render a `cut_list` to 0001.png, 0002.png ...
 - `sweep_light(light, objs, start, frames, az0=-110, az1=80, el=30, dist=1.8, kind='smooth', cam=None, span=None)` Carry one long softbox round the product: the highlight crosses it while the camera barely moves.
 - `wipe(ob, cam, start, frames, axis=None, kind='smooth', travel=2.2)` Something close to the lens (a panel, a leaf, a hand of cloth) slides off and uncovers the shot.
 - `grain(cam, objs)` Do the scans have enough pixels where the lens is sharp? For the ground just in front of the product: image pixels per metre against the scan's.
 - `coverage(cam, objs, details=((0.4, 0.75), (0.6, 0.3)), start=1, seconds=(1.6, 1.6, 1.3, 3.0), side=1, close=0.27, hand=0.0)` One finished still becomes a four-shot film with hard cuts: a macro of the first detail, a low medium from the other side, a macro of the second detail from above, then the hero framing, held longest.
-- `audit(cam, objs, start, frames, step=6)` What a board would show, in numbers: does the product leave the frame, does the lens pass through anything, does it look past the edge of the set (past_set: share of the frame that is bare world; right outdoors only), how much of the frame it spans, how far the picture really moves.
-- `cut_list(shots, lights=None, streak=None, apart=1000)` Several cameras in one set, each shot in its own block of frames, so motion blur and keys never cross a cut. shots: [{'sec': 1.5, 'lens': 100, 'fstop': 22, 'move': f}]; f(t), t 0-1, returns {'at': (az, el, dist), 'aim': (x, y, z)} and, when wanted, 'roll' (degrees), 'light': {name: level} (names of `lights`; one left out is off), 'streak': s (slides the card `streak`, see `light.streak`), 'focus' (metres), 'set': g, where g(frame) keys anything else.
-- `render_cuts(rows, folder, every=1, lane=0, lanes=1, only=None)` Render a `cut_list` to 0001.png, 0002.png ... in film order.
+- `audit(cam, objs, start, frames, step=6)` What a board would show, in numbers: does the product leave the frame, does the lens pass through anything, does it look past the edge of the set (past_set: share of the frame that is bare world; right outdoors only), how much of the frame it spans, how far the picture really moves, how fast (pace, ...
 
 ## kit.reveal
 
@@ -121,17 +131,11 @@ degrees. Open the source only when a line here is not enough.
 - `daybreak(sun, start=44, frames=26, night=0.02, sky=0.1, swing=44.0, low=19.0)` The set waits in near dark; then the sun comes up to full while its shadows sweep round to where the still had them.
 - `spray(at, out, start, n=220, speed=0.35, slow=8.0, spread=0.65, size=(0.0002, 0.0011), area=0.004, more=0, mat=None, end=None, seed=0)` Water thrown from the point `at` towards `out` at frame `start`: beads on real ballistic paths, stretched along their flight.
 - `steam(at, r=0.028, height=0.16, density=1.0, speed=0.1, slow=2.0, lean=(0.0, 0.0), start=None, end=None, seed=0)` Steam off a cup, a kettle's spout, a plate: thin curling threads that rise, widen and dissolve.
-
-## kit.cast
-
-- `raw_to_glaze(name='Glaze', base='#f1eee8', raw='#e3e0d9', tongues=0.017)` `shade.porcelain` over raw clay with a front between them that runs in long tongues with a thick lip.
-- `run(front, height, frame)` Key the glaze front: above the piece's top it is all raw, below its foot (by the tongues' length) all glazed.
-- `plaster(name='Mould plaster', base='#e9e6df')` Cast plaster: dead matt, a few pin holes, a faint cloudiness.
-- `mould(form, wall=0.021, head=0.018, mouth=0.0125, mat=None)` A plaster block round a closed solid `form`, cut in two at its middle (they part along X), with a pouring mouth on top. wall: plaster round it; head: height above it; mouth: the opening's radius.
-- `part(halves, gap, frame)` Key both halves `gap` metres away from the seam.
-- `pour(halves, r=0.0016, height=0.17, mat=None)` Liquid clay for a mould from `mould`: the pool in its mouth and a stream that swells and thins as it falls.
-- `level(slip, z, frame, sec)` Key the pool and the stream's foot at height z, `sec` seconds into the pour: the ripples spread and the stream falls.
-- `show(objs, on, frame)` Key objects in or out of the render: the mould belongs to three shots, the slip to one.
+- `shards(objs, n=40, seed=0, inner=None, size=None, weld=0.0003, cache=None)` Break a product (any number of closed parts) into about n pieces with flat broken faces: seeds are strewn through its box and every part is cut half way between neighbours.
+- `whole(objs)` The product's own parts as the pieces for `align`: legs, rails, slats, a cushion with its piping.
+- `align(pieces, eye, near=0.55, far=1.7, seed=0, floor=0.0, order=None)` The trick of the one right angle: every piece slides along its own line of sight to `eye` and is scaled by its distance, so seen from there the product is whole and from anywhere else it is a cloud.
+- `gather(pieces, share, frame=None)` Set pieces from `align` (and key them, given a frame): share 0 is the cloud, 1 the solid product.
+- `figures(plan, w=0.24, n=30000, z=0.0, seed=0, grain=0.00034, mat=None, rim=0.985, band=0.09, cache=None)` Sand on a square plate that a sound drives: at each note the grains leap and gather along the still lines of the plate (Chladni's figures).
 
 ## kit.camp
 
@@ -162,14 +166,19 @@ degrees. Open the source only when a line here is not enough.
 - `rig_glass_bright(cam, objs, k=5600, strength=6.0)` Bright-field glass: a lit background just wider than the frame, black flags outside it that draw dark, crisp edges, a weak front strip so labels read.
 - `rig_metal(cam, objs, k=5600, strength=8.0, warm=0)` Polished and brushed metal: metal shows only its room, so build one: a wide overhead tent with a falloff, a side card, and a black flag for the dark line that says 'metal'.
 - `rig_matte(cam, objs, k=5200, side=-1, hard=0.4, fill=0.12)` Matte plastic, ceramic, paper, fabric, food: there is no reflection to shape, so shape the shadow.
+- `rig_white_glaze(objs)` White glazed ceramic on a dark set, so it reads as ceramic and never as metal: a soft light on the body that the glaze does not mirror, and one thin hard-edged card that only the glaze sees.
+- `streak(card, eye, aim, s=0.0, normal=(0, -1, 0), dist=0.55)` Stand a thin card where the face at `aim` mirrors it into a lens at `eye`; s slides it sideways, so a line of light crosses the glaze (about -.13 to .13, off to off).
 - `window(loc, target, w=1.1, h=1.4, strength=40.0, k=5800, bars=(2, 3), bar=0.045, sun=None, curtain=0.0)` A window as a light: a soft sky pane, glazing bars that cut real shadows, and, if `sun` = (elevation, azimuth, strength), direct sun through it, or just a strength: then it is aimed through the opening at the target.
 - `gobo_leaves(sun_dir, target, distance=1.2, spread=1.0, count=260, clear=None, clear_r=0.1, seed=3)` Leaf shadows across a set: the quickest way to put a studio product somewhere.
 - `sky(kind='golden', azimuth=120, strength=1.0, haze_=2.5)` A physical outdoor sky by time of day.
 - `place_photo(aid, turn=0.0, strength=1.0, visible=True, backdrop='#1a1a1a')` Light, reflections and a blurred background from a real place: a 360-degree photo (HDRI) in the local library.
-- `practical(loc, k=2400, power=12.0, radius=0.03, shade_col=None)` A lamp that belongs to the scene (bulb, candle, sign).
+- `practical(loc, k=2400, power=12.0, radius=0.03, near=(), share=0.08)` The light of a lamp that belongs to the scene (bulb, candle, sign).
+- `wake(t, on, warm=0.35, k=2700, kind='filament')` A lamp that is switched on at second `on`: (share of its power 0-1, colour in kelvin) at second t (a number or an array).
 - `haze(size=8.0, density=0.02, centre=(0, 0, 1), aniso=0.55, colour=(1, 1, 1))` Air that shows the beams.
-- `rig_white_glaze(objs)` White glazed ceramic on a dark set, so it reads as ceramic and never as metal: a soft light on the body that the glaze does not mirror, and one thin hard-edged card that only the glaze sees.
-- `streak(card, eye, aim, s=0.0, normal=(0, -1, 0), dist=0.55)` Stand a thin card where the face at `aim` mirrors it into a lens at `eye`; s slides it sideways, so a line of light crosses the glaze (about -.13 to .13, off to off).
+- `blinds(sun_dir, target, n=16, width=1.6, slat=0.05, pitch=0.045, tilt=35, away=0.9, name='Blinds')` Real slats between a sun and the set: bars of light across the wall, the floor and a matte product (on gloss they hardly show).
+- `pair(name='evening')` Two colour temperatures or tints that belong together, as (key, rim or backdrop) in linear RGB: 'evening' 3200/9000 K, 'window' 5600/2400 K, 'neon' magenta/cyan, 'leaf' warm white/green, 'ember' amber/deep red.
+- `window_gobo(way, w=0.6, h=0.8, bars=(2, 3), bar=0.03, at=1.3, target=(0, 0, 0.02), shift=(0.0, 0.0))` an opening with glazing bars between the sun and the table: the light comes in as window light, with the bars' soft shadows.
+- `photo_room(aid, look, level=0.42, balance=0.9, tint=(1, 1, 1), clean=0.75, seen=1.0)` the photographed room as light, reflections and background, mixed over the world that is there.
 
 ## kit.sets
 
@@ -208,6 +217,37 @@ degrees. Open the source only when a line here is not enough.
 - `side_table(at=(0.7, 0.22), r=0.23, h=0.5, wood='#82583a')` A round top on three splayed legs.
 - `lounge_chair(wood='#82583a', cloth='#d3c3a6', seed=4, on_rug=True)` An open-armed lounge chair with loose cushions, 0.77 wide, facing -Y: posts, rails, slats, plugged arms.
 
+## kit.corner
+
+- `C(h)` a hex colour as linear r, g, b
+- `thing(aid, loc, turn=0, h=None, tilt=None)` a scanned thing standing on its own lowest point at loc.
+- `points(o)` an object's vertices in the world, as rows: the real lowest point, where a turned bounding box lies
+- `loose(aid, spots, h)` the pieces of a scanned group (fruit, stones), each stood on its own body.
+- `paint(name='Old paint', base='#e4ddcf', under='#8d7a63', rough=0.4, worn=0.5)` wood painted by hand more than once: brush lines along it, a skin that is never level, grime where nobody wipes, the wood showing at a few edges
+- `limewash(name='Limewash', base='#c9bda8', size=1.5, bump=1.0)` a plastered wall: the scan's relief, broken by clouds of tone wider than the scan's tile so it never repeats
+- `pane(name='Window glass')` old float glass: it lets everything through, mirrors at a slant, bends a little, and nobody has cleaned its corners
+- `wall_hole(name, x0, x1, z0, z1, hole, depth, mat, step=0.03, r=0.012, wave=0.0026, seed=0)` a plastered wall in the plane y = 0, its room side towards -Y, with a window opening whose edge is rounded by the plasterer's float
+- `flat(name, x0, x1, y0, y1, step, mat, wave=0.002, seed=0)` a wall, floor or ceiling as a sheet, a little out of true: lies in x, y
+- `window(x0, x1, z0, z1, mat, bars=(0, 2), leaves=2, ajar=0, metal=None)` a wooden casement window filling the opening, its room face at y = 0: outer frame, sashes with rails and glazing bars, panes, a turning handle.
+- `mix(a, b, t)` (no note)
+- `move(objs, loc, turn=0)` put a group built at the origin somewhere else, by a parent
+- `Corner(top, wall='#c9bda8', win=(-0.66, 0.42, 0.15, 1.33), yw=0.46, front=-0.4, left=-1.15, right=2.3, thick=0.27, sky='garden', sun=(38, -28), sunk=4600, sunp=17.0, level=1.0, seen=0.55, fill=0.1, tiles=None, tile=(0.1, 0.1), bond=0.0, ajar=0, frame='#e4ddcf', bars=(0, 2), sill=None, leaves=None, clean=0.45, floor='#5b4632', counter=True, extra=(), side=False, tz=None, door='#59605a', turn=None)` A kitchen worktop under a window (or a table near one). Three calls: swap(on), sunlight(k), base(); and expose(at, objs, mid) that sets the daylight so that the film's exposure stays where the studio put it. win: x0, x1, z0, z1 of the opening. yw: the wall's room face. sun: (elevation, azimuth from 
+- `Corner.portal(self, win, y)` (no note)
+- `Corner.by_window(self, objs)` things built as if the window wall were straight ahead (its room face at y = 0), carried to where the window is
+- `Corner.add(self, objs)` (no note)
+- `Corner.base(self)` (no note)
+- `Corner.swap(self, on)` (no note)
+- `Corner.sunlight(self, k)` (no note)
+- `Corner.expose(self, at, aim, lenobjs, mid=0.34, high=1.1, scene=6.0, lights=())` one test exposure at the place's own camera: how much daylight would put the product at mid under the exposure the studio chose
+- `crumbs(n, at, spread, mat, seed=0, size=(0.0004, 0.0036), clear=(), z=0.0, clump=0.6)` what falls off food and nobody wiped: many tiny, a few large, thick near the thing and thin away from it.
+- `rolling_pin(loc, turn, wood)` beech, 40 cm, one piece, its grain along it
+- `folds(w, d, seed=0, n=5, amp=0.011, wide=0.017)` the height field of a cloth that was shaken out and dropped: a few long ridges that start somewhere, bend and die out, and a slow swell under them.
+- `towel(loc, turn, w=0.3, d=0.21, seed=3, colour='#cbc2b0', stripe=None, n=6, amp=0.0095, layers=2, threads=900)` a linen towel folded over once and put down in passing: soft ridges, a rolled fold on one side, the under layer showing, a sewn hem, two woven stripes if you like
+- `boards(aid, size, tint=None, w=(0.105, 0.15), thick=0.04, seed=2, worn=1.1, rough=0.02, value=1.0, sat=1.0, turn=0, proud=0.0007)` a worktop of real boards: each one its own piece of the scan, a hair higher or lower than the next, edges rubbed round, a dark gap you could lose crumbs in
+- `curtain(x0, x1, z0, z1, y=-0.06, n=9, amp=0.026, seed=0, colour='#e9e2d4', thin=0.55)` a thin linen curtain hanging from a rod: folds gathered at the top, wider and lazier at the hem, light coming through it.
+- `shelf(x0, x1, z, y, d=0.2, mat=None, thick=0.028)` a thick board on two iron brackets, on the wall whose room face is at y
+- `print_frame(loc, turn, w=0.3, h=0.4, lean=7, wood='#a98c66', ink='#4d5a52', seed=0)` a framed print leaning on the wall: a thin oak frame, a cream mount, one quiet painted shape, glass that catches the window.
+
 ## kit.textile
 
 - `strands(name, pts, radius, mat)` Many short yarns as one hair object from pts, an array (count, points each, 3); radius: metres, tapering to the tip.
@@ -239,8 +279,13 @@ degrees. Open the source only when a line here is not enough.
 ## kit.nature
 
 - `fbm(x, y, octaves=4)` (no note)
+- `_Scatter.add(self, me, loc, rot=(0, 0, 0), s=1.0)` (no note)
+- `_Scatter.build(self, col)` (no note)
 - `leaf_plan(sp, t, s)` The flat outline, 1 long: t along the midrib, s -1..1 across.
 - `dry_leaf(g, sp)` One fallen leaf, 1 long, with its own curl, cup, wave and stalk.
+- `Floor()` The near ground as one height map. `z(x, y)` is the top of whatever lies there.
+- `Floor.cell(self, x, y)` (no note)
+- `Floor.z(self, x, y)` (no note)
 - `wood(clear=0.05, log=True, leaves=1300, moss=1.0, palette=None, wet=0.0, haze=0.012, sun_el=24, sun_az=40, trees=150, tone=(0.34, 0.4, 0.42), seed=11)` An autumn woodland floor round the origin, seen along +Y from low down (el 2-20).
 - `sun(n, strength=13.0, k=4300, size=0.7, sky=0.8)` The sun the wood was built for, plus the cool light of the sky through the crowns.
 - `wind(strength=1.0, speed=0.5, heading=70)` Air through the plants, for clips: gusts travel across the grass and every plant answers a little late.
@@ -252,6 +297,7 @@ degrees. Open the source only when a line here is not enough.
 
 - `mesh(name, verts, faces, mat=None, smooth=True, uv=None)` An object from points and faces, linked to the scene; uv: one (u, v) per point.
 - `place(objs, loc=(0, 0, 0), turn=0.0, tilt=None, rest=False)` Move, turn (degrees round Z) and optionally tilt (axis, degrees) a whole product about its own origin.
+- `keep(path, build, key='')` Build once, reuse on every later run: `keep("cache/chair.blend", lambda: room.lounge_chair(...), key="oak 3")` returns the same list of objects from the file next time.
 - `model(aid, height, loc=(0, 0, 0), turn=0.0)` A CC0 model from the local library as dressing, at its real height in metres.
 - `outline(w, d, r, n=10, power=None)` A rounded rectangle (or a superellipse with `power`) as points, anticlockwise.
 - `loft(rings, cap=True, flip=False)` Vertices and faces through equal-length rings of 3D points.
@@ -285,6 +331,8 @@ degrees. Open the source only when a line here is not enough.
 - `carton(colour='#e9e2d6', brand='NAME', lines=None, image=None, ink='#2c2a26', w=0.046, d=0.046, h=0.118, side=None, seed=0)` A folding carton: board half a millimetre thick, pressed creases, walls that bow a hair, a lid tucked in with its slit and pale cut edge showing.
 - `dropper(tint='#8a4a16', density=170, brand='NAME', lines=None, label_paper='#efe9dd', serum='#d9a24a', cap='#141414', r=0.0165, h=0.066, frosted=0.0)` A dropper bottle: tinted glass with a thick foot, liquid, a glass pipette inside, ribbed collar, rubber bulb.
 - `tube(body='#d7cdbd', cap='#f1ede4', brand='NAME', line='hand cream  75 ml', ink='#2f2b26', r=0.0185, h=0.135, squeeze=0.35, seed=0)` A squeeze tube standing on its cap: round at the shoulder, flat at the crimp, soft dents where a thumb pressed.
+- `flame_material(ev=None)` A candle's flame as light that only adds: the wick shows through its foot and two flames that touch become one.
+- `flame(h=0.024, r=0.0027, tip=(0.0, 0.0), foot=(0.0, 0.0), t=0.0, mat=None, ob=None, seed=0.0)` A calm flame, its root at the object's origin: h tall, r its widest half width (about 1 to 4.5), tip and foot pull its ends aside.
 - `candle(vessel='#7c8a80', brand='NAME', r=0.04, h=0.088, lit=True, wax='#f3dfcd')` A candle in a glazed vessel: a melted pool round a burnt wick, and, lit, a flame with its own light.
 - `phone(body=(0.33, 0.34, 0.36), w=0.0716, h=0.1476, d=0.0078, screen=None, glow=2.0, clock='9:41', date='Tuesday 14 May')` A slab phone standing upright, screen to the camera (-Y): metal band with antenna breaks, glass both sides, camera island behind.
 - `pucker(ob, folds=46, depth=0.0005, seed=0, band=None)` Sewn leather or cloth pulled by its thread: small folds that run away from the seam round a lathe-made part.
@@ -324,8 +372,41 @@ degrees. Open the source only when a line here is not enough.
 - `compact(powder='#d9a184', case='#1c1a1b', metal=GOLD, brand='NAME', r=0.034, open=108.0, used=0.8, seed=0)` A pressed-powder compact, open: lacquered case with a metal line, a mirror in the lid, a metal pan, powder pressed with rays and already touched by a brush (used 0-1), a little fallout on the rim.
 - `powder_brush(hair='#3a2118', handle='#1c1a1b', metal=GOLD, r=0.0068, seed=0)` A make-up brush lying down, hair towards +X, resting on its belly and the end of its handle: 9000 domed hairs, a crimped ferrule, a lacquered handle.
 
+## kit.mist
+
+- `drops(stops, through=0.55, gloss=0.1)` Material of a cloud.
+- `Cloud(name, n, mat)` n points with a radius and a tone each. `set(co, radius)` moves them all; a radius of 0 hides a drop.
+- `Cloud.tone(self, v)` (no note)
+- `Cloud.set(self, co, radius)` (no note)
+- `on_mesh(obj, n, edges=0.35, jitter=0.0004)` n places on a mesh, in world space, and a tone for each.
+- `swirl(P, T, k=80.0)` A cheap curling wind at places P: add it times a small length.
+- `Way(n, start, axis=(1, 0, 0), reach=0.085, cone=0.012, first=0.2, over=1.75, sec=(1.0, 1.7), size=(7.5e-05, 0.000165), curl=0.01)` How drops travel from one point to their places: out along the axis in a cone, then drawn in, curling on the way.
+- `Way.part(self, T)` (no note)
+- `Way.at(self, T, places)` (no note)
+- `Way.radius(self, T)` (no note)
+- `leave(P, radius, T, start, over=1.9, sec=1.6, wind=(0.05, 0.03, 0.045))` The form lets go, a drop at a time, and drifts off.
+- `live(times, fn)` Call fn(T) whenever a frame listed in `times` ({frame: T}) is reached.
+
 ## kit.shade
 
+- `Mat(name)` A tiny node language: values and sockets mix freely (m.f('ADD', socket, 0.2)).
+- `Mat.n(self, kind, **attrs)` (no note)
+- `Mat.set(self, sock, v)` (no note)
+- `Mat.f(self, op, a, b=0.0, clamp=False)` (no note)
+- `Mat.remap(self, v, lo, hi, a=0.0, b=1.0, smooth=True)` (no note)
+- `Mat.mix(self, fac, a, b, blend='MIX')` (no note)
+- `Mat.hsv(self, c, h=0.5, sat=1.0, v=1.0)` (no note)
+- `Mat.ramp(self, fac, stops)` (no note)
+- `Mat.coord(self, scale=(1, 1, 1), which='Object', rot=(0, 0, 0), loc=(0, 0, 0))` (no note)
+- `Mat.xyz(self, v)` (no note)
+- `Mat.coord_from(self, x)` A coordinate that varies along one value only.
+- `Mat.noise(self, vec, scale, detail=5, rough=0.5, warp=0.0)` (no note)
+- `Mat.voronoi(self, vec, scale, feature='F1', out='Distance', rand=1.0)` (no note)
+- `Mat.random(self)` (no note)
+- `Mat.bump(self, h, dist, strength=1.0, normal=None)` (no note)
+- `Mat.bsdf(self, col, rough=0.5, normal=None, **k)` Principled; keyword names are the socket names with underscores (Specular_IOR_Level=0.1).
+- `Mat.thin(self, surf, col, share, normal=None)` Let light through a thin thing: leaves, petals, paper, lampshades, fruit slices.
+- `Mat.done(self, surf, volume=None)` (no note)
 - `soft_touch(name, base='#26282b', rough=0.52)` Soft-touch or bead-blasted plastic, matte paint on a device: a fine even tooth, faint handling marks.
 - `gloss(name, base='#101114', rough=0.045, peel=0.35, dust=0.0)` Lacquer, piano black, car paint, gloss plastic: clean but not perfect.
 - `metal(name, base=(0.8, 0.8, 0.81), rough=0.24, brushed=None, spun=False, tooth=0.0)` Metal.
@@ -336,6 +417,7 @@ degrees. Open the source only when a line here is not enough.
 - `marble(name, base='#e9e6e0', vein='#6d6a68', rough=0.16, scale=1.0)` Honed or polished marble: a few long veins that branch, cloudy body, light entering a little.
 - `travertine(name, base='#d8c9b2', rough=0.62, scale=1.0)` Filled-and-honed travertine: soft beds of colour across Z, open pits stretched along the beds.
 - `stone(name, base='#8b857c', rough=0.78, scale=1.0, speck=0.5)` Sandstone, limestone, river pebbles, slate: mineral specks, soft beds, a dry tooth.
+- `painted(name, base='#a92f1c', under='#c99a62', wear=1.0, rough=0.5)` Brushed paint on wood: strokes along the grain, a tone that drifts, corners rubbed down to bare wood.
 - `plaster(name, base='#d9cfc1', rough=0.88, trowel=0.6)` Hand-trowelled lime plaster or microcement: broad overlapping strokes, chalky tone drift, a few pin holes.
 - `concrete(name, base='#8d8b87', rough=0.82, wet=0.0)` Cast concrete: cloudy tone, air holes, fine sand.
 - `asphalt(name, wet=0.0, base='#3a3a3b')` Road surface: 6-10 mm stones in dark binder, worn paler on top.
@@ -346,17 +428,168 @@ degrees. Open the source only when a line here is not enough.
 - `paper(name, base='#efeae0', rough=0.86, through=0.12)` Label stock, a carton, a book page: fibre tooth, a little light through.
 - `ink(name, base='#2a2c1c', rough=0.6)` Printed ink, not a decal: a little thinner in places, tiny pinholes, a tone that drifts across a word.
 - `leather(name, base='#5b3a26', rough=0.46, grain=1.0, creases=None)` Full-grain leather: pebbled cells of uneven size, darker creases, handled sheen on the high spots.
+- `hide(name, base='#746a60', size=0.05, deep=0.006, dust=0.5, dust_tone='#96806a', wet=0.0, rough=0.72, tint=None, rest=None, squash=(0.6, 0.6, 1.8), ...)` Thick bare hide (elephant, rhino, hippo, tortoise, an old hand at a small size): long wrinkles that wander and end (lines, never cells), two finer nets of small plates between them, each broken and uneven, dust that lies on the plates and not in the creases.
+- `iris(name='Iris', ring='#0e0704', colour='#3a2414', inner='#5a3a1e', white='#8d7468', pupil=0.36, vein=0.4)` The inside of an eye for kit/eyes.ball (its `polar` as the attribute "eye": 1 at the rim of the iris): deep pupil, a paler ring round it, fibres, a dark outer ring, then the white, which is never white: greyish pink, darker towards the corners.
+- `cornea(name='Cornea')` The wet clear outside of an eye, and the line of water on the lid: glass that lets light through to the iris without making a black shadow.
 - `ceramic(name, base='#d9d2c4', rough=0.3, speck=0.6, coat=0.25, thrown=0.0, lip=None)` Stoneware: satin glaze, iron specks of several sizes, a wheel's faint rings round Z, glaze thinning.
+- `porcelain(name, base='#f1eee8', uneven=1.0)` White gloss glaze that reads as fired ceramic: the coat alone mirrors, over a pale body with a little depth.
 - `leaf(name, base='#4d6b3f', rough=0.48, bloom=0.0, through=0.38)` A living leaf on UVs (u across, v along): midrib and side veins drive colour, relief and light through.
 - `wax(name, base='#efe6d4', rough=0.42)` Candle, soap, cream: light enters and comes out softened.
 - `glow(name, k=2700, strength=20.0, rgb=None)` A lit filament, LED, screen or sign.
 - `lived_in(objs, wave=1.0, smudge=1.0, scuffs=1.0, edges=1.0, seam=None)` The last pass on ANY product, built here or imported from the client's file: what a factory, a hand and a shelf leave on it.
 - `library(kind, aid)` The manifest of a CC0 asset already in the local library (fetch_asset.py get <id>), or None.
 - `scan(name, aid, size=None, turn=0, tint=None, value=1.0, sat=1.0, bump=1.0, rough=0.0, relief=0.0, coat=0.0, offset=(0, 0, 0), each=False, fine=1.0, ...)` A scanned surface from the local library at its real size, box-projected in object metres.
-- `porcelain(name, base='#f1eee8', uneven=1.0)` White gloss glaze that reads as fired ceramic: the coat alone mirrors, over a pale body with a little depth. uneven: the slow waviness of a hand-dipped piece.
+- `gate(mat, below=True, rag=0.01, scale=130.0, detail=3.0, bead=0.0)` Let a material exist only below (or above) a height that moves: raw clay growing up through dust, glaze running down a cup, paint, a dip, frost.
 
 ## kit.finish
 
 - `look(path)` What `develop` would set for this picture: {'gain', 'balance'}.
-- `develop(path, out=None, strength=1.0, bloom=0.1, soft=0.0, crisp=0.7, grain=0.0022, vignette=0.1, seed=0, white=1.0, neutral=0.45, look=None)` bloom: share of light above ~70% that spreads (warm, wide).
+- `develop(path, out=None, strength=1.0, bloom=0.1, soft=0.0, crisp=0.7, grain=0.0022, vignette=0.1, seed=0, white=1.0, neutral=0.45, look=None, halation=0.0, ...)` bloom: share of light above ~70% that spreads (warm, wide).
 - `clip(folder, best=None, out=None, **settings)` Develop a whole PNG sequence with ONE look, measured on the best lit frame, so nothing breathes; the grain changes on every frame.
+
+## kit.move
+
+- `Clock(seconds, fps=24, sub=10)` class
+- `Clock.frames(x)` (no note)
+- `law(measured=(1.0, 0.5), least=0.4)` How long a move of a given size takes.
+- `Track(start, law=None, skew=0.42, over=0.0)` A value that is a sum of moves. Moves may overlap: the next takes over while the last is still running, and nothing brakes in between.
+- `Track.go(goal, begin=None, arrive=None, hurry=1.0, took=None, arc=0.0, side=(0, 0, 1), skew=None, over=None, ramp=None)` hurry 1.5 = half as fast again.
+- `life(c, seed=0, pace=1.0, reach=1.0, busy=(), hush=())` What somebody alive does between the big acts, to be ADDED to them: looks that flick and stay, a seat that changes, breath, and the moments to put a foot or a resting hand down anew.
+- `trace(c, notes, begin=0.0, stretch=1.0, soft=20.0)` What was read off real footage, as a movement: notes {second: value or tuple}, as dense as the thing is quick (every .13 s in a fast second, every .5 s in a slow one).
+- `rests(c, x, dead, times, least=0.22, life=0.18, skew=0.42, over=0.03)` Looks and rests: a channel that wanders all the time (notes read off footage, unrest, several tracks added up) becomes what a head, a paw at rest or a turret does: it goes quickly, arrives, and stays there until something is worth a new move.
+- `settle(notes, near=5.0, keep=0.2, cost=1.6)` Notes read off footage by eye, cleaned: {second: value or tuple} in, the same seconds out.
+- `seen(read, eye, aim, size=1.0)` A distance read off a picture, as a distance in the scene.
+- `pace(xyz, fps, size=1.0, eye=None, aim=None)` How a point travels, in numbers that can be laid beside real footage.
+- `beside(ours, study, far=1.6, say=True)` Ours against the real thing.
+- `spring(x, dt, f, z=0.6, start=None)` What a weight does that is pulled towards x: f times a second is how fast it can answer, z how soon it calms (.2 rings, .6 passes once, 1 never passes).
+- `shift(x, dt, late)` (no note)
+- `follow(c, x, share=1.0, late=0.0, f=2.0, z=0.7)` A neighbour that is taken along: its share of the change, later, softer.
+- `drag(c, x, f=2.5, z=0.25, much=1.0)` What hangs on x and is thrown about by it (an ear, an aerial, a bag, hair): stays behind when x sets off, swings on when x stops.
+- `wind(t, mean, to=(1.0, 0, 0), places=((0.0, 0, 0),), gusty=0.5, seed=0, wander=14.0, slowest=9.0, up=0.12)` The wind at every place at every moment, (len(t), places, 3), m/s: one wind for everything in the picture.
+- `chain(c, root, lengths, rest, g=9.81, stiff=0.06, air=1.5, solids=(), loose=1.0, bend=0.93)` A tail, a rope, a cable, a plait, a lamp on its cord: links hanging from a point that moves.
+- `hang(c, root, cord, down, push=(), swing=(0.0, 0.0), spin=0.0, loses=0.05, small=0.5, twist=6.0, g=9.81)` One stiff thing on a cord, a chain or a rod that is moved by a push, a draught or its own root: a lamp, a sign, a bell, a bucket, a load on a hook, a medal, a swing.
+- `unrest(t, seed=0, dims=1, rate=0.5)` Slow wandering that never repeats; about 1 in size.
+- `give_way(need, dt, lead=0.18)` How far something steps aside, so that it never passes through what is in its way: need = how much it lacks on each sample (0 = free), found with the thing's own shape.
+- `held(n, on=2, quick=(), still=())` Drawn timing laid over a finished movement: which frame's pose is shown at frame i.
+- `moments(a, b, every, seed=0, uneven=0.6, least=0.1)` Times between a and b, about 'every' seconds apart but never even: for blinks, glances, chews, sparks, drops.
+- `eyes(c, looks=(), shut=(), blinks=None, every=4.0, play=0.06, restless=1.0, quick=1.0, seed=0)` What a living eye does by itself, for whatever has eyes: it jumps, it holds with a slow drift, its pupil is never of one size, it blinks when it looks elsewhere.
+- `wave(c, places, begin, start=None, speed=0.5, rise=0.14, hold=0.6, fall=0.9, uneven=0.25, seed=0)` Something that passes over a body: feathers or hair that rise, a shiver, goose bumps, petals that open, lamps that light, leaves in a gust.
+- `shake(c, begin, took=0.9, hz=6.0, deg=14.0, seed=0)` Shaking itself: a wet dog, a bird that settles its feathers, a head that refuses, a person who shivers.
+- `steps(c, path, homes, ground=lambda x, y: 0 * x, reach=0.3, took=0.25, lift=0.12, groups=None, ahead=0.5, seed=0)` Feet for a body that travels.
+- `gait(c, path, homes, stride, phase, down=0.6, lift=0.12, ground=lambda x, y: 0 * x, least=None, uneven=0.06, carried=(), seed=0, trail=0.0, past=0.0, ...)` Legs with a rhythm, for whatever runs, trots, gallops, scuttles: steps() is for careful feet, gait() for quick ones.
+- `soles(c, F, load, way, size, stand=25.0, peel=65.0, hang=25.0, reach=3.0, off=0.5, heel=True)` The last short piece of a leg, between the ankle (or wrist) and the ground: a foot, a paw, a hoof with its pastern.
+- `stand(c, feet, load, height, f=2.2, z=0.5)` The body that rests on those feet: height above them, pitch and roll in degrees, all answering like a weight on legs.
+- `trunk(c, phase, leg, kind='trot', down=0.5, lands=(0.9, 0.35), much=1.0, seed=0, change=0.5)` What the trunk of a four-legged runner does over its legs, from the phase gait() returned.
+- `leap(c, start, end, leg, off, high=None, deep=0.4, soft=0.45, ready=1.0, g=9.81)` A jump of anything with legs (or a spring), from what weight allows.
+- `falls(xyz, fps, air, unit=1.0, g=9.81, name='flight', say=True, most=0.0)` Does it fly like something with weight? xyz (n,3): the centre of mass (centre()) of whatever jumped, was thrown or fell.
+- `ride(c, wheels, base=1.0, track=0.7, f=1.6, z=0.3)` A body on springs over four wheels.
+- `on(at, R, p)` Where a point of a machine (a mount, a boat, a tray) is in the world.
+- `off(at, R, x)` The other way: a place in the world seen from the machine.
+- `operator(xyz, fps, f=1.5, z=0.8, keeps=0.96, hand=0.03, seed=3)` What somebody behind a camera points at while they follow something.
+- `balance(c, way, base, high, ahead=None, held=None, soft=0.1, g=9.81)` Two wheels, skates, a board, a runner in a bend: whatever stays up only by keeping its ground point under the weight.
+- `carried(c, at, R, seat, tall=0.5, gives=0.5, rights=(0.25, 0.5), slow=0.7, f=1.7, z=0.55, g=9.81)` What a trunk does on something that moves it: a rider, a driver, a passenger, a child on shoulders, somebody standing on a boat or a bus.
+- `walker(c, way, ground=lambda x, y: 0 * x, eye=1.62, pace=1.24, begin=1.2, rest=2.0, looks=(), seed=0, much=1.0)` Somebody who walks with a camera (or only the eyes of whoever walks).
+- `roll(c, xyz, radius)` How far a wheel has turned (radians) after travelling along xyz: never a guessed spin.
+- `centre(pieces)` The centre of mass.
+- `stir(parts, fps, least=None, say=True)` Which parts of the rig never do anything? parts: {name: (n, 3) places or (n, 3, 3) turns}; a face's marks in the head's own frame, a hand's in the hand's.
+- `audit(parts, fps, cuts=(), alive=True, middle=(), angles={}, planted={}, weight=None, passive=(), holds=(), slip=None, speeds=None, still=0.0, say=True, ...)` parts: {name: (frames, 3) positions or (frames, 3, 3) turns}, one row a frame, every part that a viewer can see move.
+- `stays(ends, fps, size, most=0.4, near=0.3, long=3.0, rests=(), say=True)` Which hand, foot, tail tip or tool always comes back to one place? ends: {name: (n,3)}, also those that only rest or hold on.
+- `hovers(ends, body, fps, size, near=0.18, slow=0.6, long=0.4, works=(), say=True)` Which hand (paw, foot, wing tip, tail) hangs still in the air with nothing under it? A resting limb lies on something; the solver will just as gladly hold it half a head above the knee, and no speed, share or joint check sees that.
+- `walks(hips, loads, fps, leg, say=True, slow=0.35)` Is this a walk or a puppet being carried? Two legs or four.
+- `tall(feet, loads, hips, reach, dt, still=0.12, rolls=0.09)` How high may the body be so that every standing leg still reaches its foot? feet: (n, legs, 3), loads: (n, legs), hips: (n, legs, 3) where each leg hangs on the body as it is now, reach: length of the leg when it stands (one number or one per leg): for a person about .995 of its bones, for pillars ...
+- `apart(p, q, a, b)` Nearest way between two straight pieces p-q and a-b, each (n, 3): (n,).
+- `through(limbs, bodies, fps, allow=0.25, say=True)` Does an arm, a leg, a tail or a held thing go through the body, the head or another limb? The commonest fault that no speed shows: on its way from one place to the next a hand takes the short way, straight through the chest.
+- `turns(rots, fps, most=60.0, say=True)` Does a hand, a foot or a head flip? rots: {name: (n, 3, 3) turns in the world, as drawn}.
+- `big_act(end, body, at, fps, name='act', say=True, windup=1.2)` A throw, a kick, a blow, a jump, a pull: is it made by the whole body, or only by the end of the limb? end: places (frames, 3) of hand, foot, tool or, in a jump, the head; body: places of hips or chest; at: the frame of the release or the hit.
+- `score(parts, fps, out, cuts=())` The picture to look at before any render: one row a part, bright where it is quick.
+
+## kit.grey
+
+- `mesh(v, t, step=None, tone=0.75, both=False)` Any mesh as points.
+- `ball(r, at=(0, 0, 0), n=1800, tone=0.75)` (no note)
+- `tube(a, b, ra, rb=None, n=2200, tone=0.75, caps=True)` A limb, a wheel, a pipe: from a to b, thick ra at a and rb at b, round ends (caps=False: flat, for wheels and tins; caps=None: open at both ends, see hollow).
+- `box(size, at=(0, 0, 0), step=None, tone=0.75)` (no note)
+- `place(shape, R=None, p=(0, 0, 0), tone=None)` The shape turned by R (3 x 3) and moved to p.
+- `join(*shapes)` (no note)
+- `hollow(shape, inside=0.35)` Something one can look into (a lamp shade, a bin, a sleeve, a flag): surfaces are drawn from outside only, so this adds the inner side, in its own tone.
+- `limb(shape, a, b, side=None)` A shape built along z from 0 to its own length, laid from a to b (and stretched to fit).
+- `hose(points, r, r2=None, tone=0.75, n=2600)` A thing that bends anywhere: a trunk, a tail, a neck, a tentacle, a cable, a rope.
+- `water(centre, size, t=0.0, hits=(), tone=0.22, step=None, speed=0.35)` Flat water for a preview, with the rings that show where and when it was touched.
+- `coated(v, t, roots, ends, colour=None, near=14)` A bald body is not what the viewer will see: fur, feathers, wool, leaves or thick cloth hide its neck, shoulders and hips, and a bald draft of a furred animal looks like a small person.
+- `bones(places, links, thick=0.012, far=(), centre=None, floor=0.0)` The bare skeleton of one frame, to judge movement before there is a body: places {joint: (x, y, z)}, links [(joint, joint)], thick in your units.
+- `Look(eye, aim, lens=50, size=(540, 675), ground=None, light=(-0.5, -0.6, 0.9), back=0.86, shadows=True)` class
+- `Look.axes(s)` (no note)
+- `Look.project(p)` (no note)
+- `clip(frames, out, fps=24)` (no note)
+- `strip(frames, out, every=2, cols=8, width=240, first=0, last=None, crop=None)` Frames side by side with their numbers.
+- `film(draw, n, folder, out, fps=24, secs=50, fresh=False)` The whole clip in pieces, for a machine or a tool that gives a command only a minute.
+- `framed(look, places, fps, must=(), edge=0.03, eye=None, aim=None, lens=None, say=True)` What the picture loses: who leaves the frame, and when.
+- `outline(frames, fps, empty=None, alike=0.94, long=1.2, crop=None, say=True)` Black out the frames: where does the figure keep one and the same outline? frames as they come from Look (small ones will do); empty: the same Look with nothing in it (default: what most frames agree on).
+- `ghosts(frames, out, picks)` Several moments in one picture, the darkest wins: shows arcs and spacing at a glance.
+
+## kit.act
+
+- `unit(a)` (no note)
+- `rot(ax, deg)` (no note)
+- `between(a, b)` (no note)
+- `hold(axis, along, o, d)` The rotation that takes the hand's own 'o' (thumb side, the way a held stick points) to 'axis' and its 'd' (wrist to knuckles) as near as it can to 'along'.
+- `twist(R, axis)` How far R turns about 'axis' (degrees), the rest left out.
+- `ease_to(H, d, forearm, soft=35.0, most=60.0)` The hand (or foot) turned towards the line of the bone above it until the joint is bent no further than it can be: free up to 'soft', then ever stiffer, never past 'most' degrees.
+- `untwist(H, above, axis, soft=50.0, most=78.0)` The same for the turn of a bone about its own length (a forearm, a neck, a shin): H is what hangs on it, above its own rotation, axis its direction in the world.
+- `turn_about(p, w, centre, axis, deg)` Rodrigues for many points at once, each by its own share w of the angle.
+- `swing(S, one, two, q, lead=0.12, roll=0)` An arm (or a leg) on its way from one hold to another by turning its joints: the upper arm first, the forearm after it, the hand last.
+- `elbow(S, W, a, b, pole)` Where the elbow (knee) goes; the wrist is pulled in when it is out of reach.
+- `drape(S, on, a, b, pole, share=0.75)` A resting arm lies ON something: the forearm on a knee, a table, an arm rest, a window sill; the hand hangs past it.
+- `leg3(S, W, a, b, c, pole, lean=0.0)` A leg of three long bones, as cats, dogs, horses and birds have: S its top, W the ground end, a b c the lengths from the top, pole the side the first bend points to.
+- `wing(S, phase, a, b, c, out=(1, 0, 0), front=(0, 1, 0), up=(0, 0, 1), amp=100.0, mid=10.0, down=0.55, fold=0.5, shut=0.0, tilt=0.0)` A wing at one moment of its beat: shoulder, elbow, wrist, tip, and for each of the three bones the way its feathers point.
+- `muscle(base, out, tip, aim, length, curl=0.5, n=24, tightest=0.11, relax=140)` An arm without bones that has a job: a trunk, a tentacle, a tongue, a tail that grips, a hose that is pulled, a stalk that turns to the light.
+- `flap(hinge, lies, opens, width, deg, rows=8, dt=1 / 24, late=0.1, soft=0.25, slant=None, shape=None)` A sheet on a hinge that is moved from its root: an ear, a fin, a gill, a page, a flag on a stick that is waved, an insect's wing, a loose flap of a tent.
+- `pchip(x, y)` A smooth curve through points that never overshoots them (Fritsch-Carlson).
+- `spline(g, axis, n)` Resample an array along one axis to n even steps through its points (Catmull-Rom).
+- `nearest(points, to, reach)` Index of and distance to the nearest of 'to', inf beyond reach.
+- `Keys(keys, how='burst')` {seconds: value}. 'burst' eases to a full stop at every key (minimum jerk); 'flow' runs smoothly through them.
+- `late(key, seconds)` (no note)
+- `breath(t, per_min=32, seed=0.0)` (no note)
+- `tremble(t, k=0)` A slow wander about zero, never repeating within a film; add it small to every angle that would otherwise be a constant.
+- `speed(path, t, dt=1 / 240)` (no note)
+- `Rig(names, heads, tails, parents)` class
+- `Rig.join(face, bone='head', at=None)` One body, one rig: the face hangs on its bone and is solved with everything else.
+- `Rig.solve(aim={}, turn={}, curl={}, put={}, root=((0, 0, 0), np.eye(3)), face={}, look=None)` aim: point a bone along a world direction.
+- `Rig.places(s)` Every joint of the whole creature in the world, body and face together: {name: place}, a bone's far end as 'name*'.
+- `Rig.links(s)` The pairs to draw with grey.bones: one figure, the face tied to its bone.
+- `Rig.at(bone, p)` A point given in the rest pose, carried by one bone.
+- `Rig.skin(v, w)` (no note)
+- `Face(marks, hinge)` The rig inside a face: a skull that never bends, and on it everything that has a joint of its own. It is built and moved bare, before there is a skin. marks: {name: (x, y, z)} at rest in the head's own frame, any units, x to its own side "R", y forward, z up. Give only what this face has: a beak has
+- `Face.jaw(p, open=0.0, side=0.0, share=1.0)` Points carried by the jaw: it turns about the hinge and, opened wide, its joint also slides forward and down.
+- `Face.solve(open=0.0, side=0.0, seal=0.0, reach=0.0, smile=(0, 0), blink=(0, 0), look=(0, 0), brow=((0, 0), (0, 0)), cheek=(0, 0), flare=0.0, ear=(0, 0), ...)` The handles, pairs are (R, L).
+- `Face.bend(v, P, wide=0.22, hold=None)` The skin follows the rig: points v at rest (head's frame), P from solve.
+- `Cloth(p, links, bends=(), stiff=0.25, g=(0, 0, -9810.0), air=0.6)` Points joined by links; held points follow, free ones fall. For a few hundred points: a peel, an ear, a strap.
+- `Cloth.push(v)` Give every point this speed (units a second) from now on; call once, at the moment of letting go.
+- `Cloth.step(dt, held=None, at=None, solids=(), sub=24, it=10)` held: indices that are carried to 'at'.
+- `capsule(a, b, r)` A solid arm or finger that points may not enter.
+- `floor(z)` (no note)
+- `bucket(centre, r, bottom, rim, wall=6.0)` An open bin: things inside stay in, things outside stay out.
+- `stick_distance(centre, axis, r, bend=None, radius=1000000000.0)` How far points are from a stick (0 on its surface, minus inside).
+- `close_fingers(rig, points, weights, fingers, distance, most=(75, 85, 60), press=0.4, step=1.5)` Close each finger, joint by joint from the palm outwards, until its flesh meets the object.
+- `settle(cost, x, step=16.0, least=0.5)` The lowest point near x: try each number up and down, keep what helps, halve the step.
+- `fit_digit(rig, points, weights, joints, distance, start=None, press=0.4, rest=0.02)` A thumb, a big toe, a claw: a digit that does not simply curl.
+- `press(points, normals, distance, soft=2.2, swell=0.35, reach=5.0)` Flesh against something hard: what would be inside is laid on the surface, what is just beside it swells a little.
+- `pokes(inner, skin, faces, reach=6.0, slack=0.8)` Points of `inner` (teeth, gums, a bone, a filling) that stand outside the closed-in `skin`: (how many, deepest mm, their indices).
+- `blur_velocity(now, soon, dt)` What Blender's "velocity" point attribute wants for geometry rewritten on every frame: units per SECOND, not per frame.
+
+## kit.cloth
+
+- `piece(w, drop, cell=0.04, inside=None)` A flat piece hanging from z=0: x from -w/2 to w/2, down to -drop.
+- `Sheet(p, faces, kg=0.15, bend=0.05, crease=0.006, drag=1.15, rough=0.3, seed=0)` kg: weight of a square metre (KG). bend: 0 silk, .05 cotton, .3 canvas, .8 leather. crease: the folds it remembers (0 ironed, .006 worn, .015 crumpled): without them it hangs like a board when the air is still. drag: how the wind takes hold (1.15 across the cloth). rough: eddies as a share of the wi
+- `Sheet.step(dt, wind=(0.0, 0, 0), held=(), at=None, solids=(), sub=16, it=6, apart=0.7, air=0.8, g=9.81)` One frame.
+- `Sheet.settle(held=(), at=None, solids=(), secs=2.0, fps=24)` Let gravity make its rest shape, in thick air, before anything moves.
+- `Sheet.check(s)` (how far its threads are stretched: the worst of a hundred, share; how many threads go through a face of it).
+
+## kit.proof
+
+- `tiles(ref, ours, out=None, across=16, far=None, say=8)` Both pictures from the same camera.
+- `materials(ref, ours, masks, most=6.0)` masks: {name: (mask in ref, mask in ours)} or {name: one mask for both}.
+- `held(parts, ground=None, gap=0.004, stands=())` parts: {name: (n, 3) points of its surface}.
+- `clear(way, things, wide=0.35, low=None, high=None)` way: (n, 3) places of the lens (or of a body's middle), every frame.
+- `detail(things, eyes, lens, px, sensor=36.0, most=6.0)` things: {name: (points, size of its smallest piece: an edge of the mesh, a texel, a leaf card)}.
+- `meter(light, fps=24, follow=0.42, least=0.74, most=1.32, slow=0.8)` light: brightness of the middle of the picture, every frame (linear).

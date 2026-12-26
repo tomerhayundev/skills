@@ -51,3 +51,14 @@ A white glazed piece on a dark set turns into brushed metal the moment the refle
   thirds: past a point AgX turns green to white. It must fade at its edges (`edge=1`) and light one side only.
 - 14 transmission bounces. Fewer gives black patches where walls overlap.
 - Print sits on the outside: dark ink for bright field, foil or pale ink for dark field.
+
+## Two colours
+
+`a, b = light.pair("evening")`, then `softbox(..., k=a)` for the key and `softbox(..., k=b)` for the rim: `k` takes a colour as well as
+kelvin. Tested on a matte jar: `evening` (warm key, cool rim) keeps a cream product cream; `neon` turns it pink, so it is for a mood shot,
+never for the picture a buyer matches the colour with.
+
+## Bars of sun
+
+`light.blinds(direction, target, n=9, slat=.055, pitch=.19, tilt=8, away=3)` in front of `bm.sun(30, 236)`: soft bars over a matte product and a
+wall. Few wide bars look like a window; many thin ones look like stripes. A side wall in the sun's way gets `visible_shadow = False`.

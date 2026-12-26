@@ -64,4 +64,4 @@ Calls: `sets.table`, `sets.podium`, `sets.tile_wall`, `sets.shelf_blur`, `light.
 | "Wood will look nice round it" | The surround is the user's taste: offer two or three. |
 | "f/2.8 makes it look premium" | A product in a place reads as a miniature. f/5.6-8. |
 | "Level, centred, straight on" | Reads as a render: 35-50 mm, oblique, about 1 degree of roll, off centre. |
-| "An AI pass will add the room" | Only for what is not the product, with the product masked out and laid back. |
+| "An AI pass will add the room" | Build the room (`kit.corner`). |

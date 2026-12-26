@@ -3,7 +3,7 @@ name: blender-product-scene
 description: Use when someone wants a picture of their product in a real-looking place rather than on a studio backdrop, made in Blender or 3D - on a table or shelf, by a window, hung on a door or wall, on a bathroom counter, outdoors in sun, snow or a night street, as in "show my soap on a kitchen table in morning light".
 ---
 
-<!-- Generated from blender-master 0.6.1 by scripts/sync.mjs. Do not edit here: change blender-master, then run the sync. fingerprint: ba9a2ce752c3 -->
+<!-- Generated from blender-master 0.7.0 by scripts/sync.mjs. Do not edit here: change blender-master, then run the sync. fingerprint: 37222e72721e -->
 
 # Product in a place in Blender
 
@@ -19,8 +19,13 @@ and you look at every render before you call it done.
 A render exists to look like a real photo. The enemy is the CG look: perfect edges, flat light, a floating
 object, a slow orbit where nothing happens. Build photoreal from the first version (real scale and sizes, scanned
 textures, bevels, imperfection, light with a direction, a photographer's camera, an event in every shot); never
-send a render you yourself see as weak, and never list its weaknesses instead of fixing them. An AI model may add
-realism to what is not the product, keeping shape, camera and timing in the render; it never repaints the product.
+send a render you yourself see as weak, and never list its weaknesses instead of fixing them. Everything in the
+picture is made in Blender: products, places, animals and people. No image or video model draws, animates or polishes any of it, unless the user asks
+for one (Step 7).
+
+**Another look than a photo** (anime, cartoon, clay, paper, low poly, a game's or a studio's style): read [style](experts/style.md) first. Style is a layer over the same work:
+how a thing is built, how it moves, its weight, light with a direction and an event in every shot stay; where a rule here speaks of photos (scans, wear, lens, grain), the style's own rules take its place, and
+the critic compares with the best of that style, not with a photo.
 
 Needs Blender 4.2 or newer (5.2 LTS is the baseline) and ffmpeg for clips. Free libraries need no account or
 key. Nothing is uploaded anywhere unless the user names a render machine or service they already have.
@@ -50,7 +55,7 @@ accepts them (`--force`). It never saves over their file. Then Step 8: look at t
    proves it (`blender -b --factory-startup --python-exit-code 1 --python ...`, so a Python error fails loudly).
    Say in one line what you found; if Blender is missing, give the one install command and stop. In the user's
    open Blender (an MCP), never reset or delete what you did not make: save a copy first.
-4. Ask at most one question, once, and only when the answer changes the work: usually "Do you have the real
+4. Ask at most one question, once (the files, or the direction when the ask is only a feeling; put the other in the brief as your assumption), and only when the answer changes the work: usually "Do you have the real
    files or photos of it?" with "use what there is" recommended. Never make the plan wait on material nobody
    offered.
 
@@ -59,8 +64,11 @@ accepts them (`--force`). It never saves over their file. Then Step 8: look at t
 Write the brief before any geometry ([brief](references/brief.md)): the one thing the viewer must see, the
 **event** (what changes: it builds, opens, pours, lights up, turns into the real photo; a static object in a slow
 orbit is not an event), the move in one sentence (where it starts, what it follows, where it slows, the last
-frame), the length, the look (light, backdrop, mood from the brand), and what is real, rendered or AI. For a
-clip longer than a few seconds, list the beats with times. Show the brief in five lines and go on.
+frame), the length, the look (light, backdrop, mood from the brand), and what is real footage and what is rendered. For a
+clip longer than a few seconds, list the beats with times. The structure, opening, backdrop and pace come from this ask and never from the
+last film made or from an example in these files. **What the user asked for in so many words beats every number, table and
+recipe in this skill** (a late reveal, one take, a white room, equal cuts); keep the rule only where breaking it would make the picture fail,
+and say so. Show the brief in five lines and go on.
 
 ## Step 2: assets, library first
 
@@ -74,10 +82,9 @@ Look things up before you model them ([assets](references/assets.md)):
 3. Procedural in code for what is cheap and must fit exactly: backdrops, floors, walls, wear, ripples, rain,
    gravel, a lathe-turned shape from a profile. When the user has a photo or video of the real place or set-up,
    rebuild it from that footage, matched frame by frame ([build](references/build.md), "Rebuild a real place").
-4. A text- or image-to-3D generator only for a prop no library has, and never for the product. Clean it up first
-   (scale, holes, normals, bevel, real roughness).
+4. A prop no library has: build it at real size, or choose another prop that says the same.
 
-Keep a `note.json` beside the renders: every asset with its source and licence, what is 3D, real footage or AI.
+Keep a `note.json` beside the renders: every asset with its source and licence, what is 3D and what is real footage.
 
 ## Step 3: build in layers, look after each one
 
@@ -86,7 +93,9 @@ size, 16-32 samples) ([build](references/build.md)). Expose the clay layers so t
 white: a blown clay still hides every shape problem. Lower the light (`studio_lights(key=0.6)` on a light backdrop)
 or the exposure until `bm.check` says ok (under 2% clipped) before judging any layer.
 
-1. **Model**: real shapes at real size in metres, grey clay. Bevel every hard edge (0.3-3 mm by size). Run `bm.qa(objs)`
+1. **Model**: real shapes at real size in metres, grey clay. **Nothing that exists is built from memory**: open a photo of the real one
+   (side on, whole), measure its lengths with `scripts/measure.js` in the browser, build to them, and lay your own silhouette against them
+   (`kit.likeness`); what looks "a bit off" to a stranger is a length that is 10% wrong. Rims, lips and corners get the radius their making gives them. Bevel every hard edge (0.3-3 mm by size). Run `bm.qa(objs)`
    now, not at the end: an empty slot or a floating part found after a film means rendering it twice.
 2. **Base colour**: one flat colour each, from the brand or the real object (convert hex with `bm.srgb`).
 3. **Surface**: texture and wear (fine bump, tone variation, dirt where hands and water go, no pure white).
@@ -108,22 +117,31 @@ material presets, image materials, bevels, imports at real size); start from `sc
 
 ### The experts and the kit
 
-For a product, a scene or a camera move, open [experts/README.md](experts/README.md) before layer 1: it routes the
-ask to the one or two short files that matter (light by surface or by place, sets indoors and outdoors, surfaces,
-props, stills, showcase, reveal, cinematic). The code behind them is `scripts/kit/` (`shade`, `light`, `props`,
+Open [experts/README.md](experts/README.md) before layer 1, for every ask: it routes to the few short files that matter, by
+field (character, material, product, lighting, environment, props, camera). When the ask holds something no file covers,
+work by [the method](experts/method.md). The code behind them is `scripts/kit/` (`shade`, `light`, `props`,
 `sets`, `cam`, `finish`), and `scripts/examples/scenes.py` holds finished scenes to start from. The order never
 changes: product, set, camera, light, meter, finish.
 
 ## Step 4: motion
 
-Animate only after the still works ([motion](references/motion.md)). Ease in and out like a camera operator,
+**Something acts** (walks, grips, throws, drives, folds, falls, hangs, behaves): it is built from the inside out: **a rig first** (joints at true size, with handles
+to steer it), the whole movement on the bare rig, then the mass over it, then skin and followers, and only then Step 3's surfaces. Each stage has a gate; none is skipped or done afterwards. Read [experts/motion](experts/motion/README.md) and the branch
+it sends you to, whatever the subject; nothing there is a recipe for one animal or one machine. In short: study the real one and time it; write what each part
+**wants** and when, overlapping, never a list of poses; let weight answer and the rest of the body pay for it; hold the contacts; hang the passive
+things on it (`kit.move`); look at it in grey from two sides (`kit.grey`); `move.audit` must say PASS and a stranger must say "alive" before anything is dressed.
+Never show the user movement you yourself would call artificial, and never ask them whether it is good enough.
+
+**Only the camera or the light moves**: after the still works ([motion](references/motion.md)). Ease in and out like a camera operator,
 linear only for loops. A turntable of a round object shows nothing: move the camera or the light instead. A
 seamless loop: `bm.turntable` plus loop-safe sways (`bm.wave` on the camera and on a light pivot), framed for the
-whole turn with `bm.frame(..., turning=True)`; `scripts/examples/turntable_loop.py` is the worked example. Every
-shot needs its change, readable in the first second; end about 1.5 s after the last information, still moving. A
+whole turn with `bm.frame(..., turning=True)`; `scripts/examples/turntable_loop.py` is the worked example.
+
+**Every film**: each shot needs its change, readable in the first second; end about 1.5 s after the last information, still moving (a joke ends right on its turn). A
 film has one idea said in a sentence, one place and one light that changes for a reason, and every shot belongs to
-it (different backdrops, light and time of day read as pasted clips); inside that place, real cuts between cameras
-(`cam.cut_list`) beat one long float, and one continuous take is for a calm ask, with an event in it. Slow motion is
+it (backdrops, light and time of day that differ for no reason read as pasted clips; a range, a journey or a montage
+changes place on purpose and is held together by its beat, framing or colour); inside that place, real cuts between cameras
+(`cam.cut_list`) beat one long float, and one continuous take suits a calm ask, a walk through a place, or a user who asks for it, with events along it. **Cut while the action still runs**: a pour is left before it ends, a thing already acts when its shot opens; waiting for the end stops the film. `scripts/dead_ends.py` on the draft shows every shot that waits. Slow motion is
 rendered at its true time step, never interpolated afterwards.
 
 ## Step 5: board before the long render
@@ -144,21 +162,12 @@ stylised clips and fast previews. GPU on, adaptive sampling, the denoiser, persi
 PNG sequences encoded with `scripts/encode.py` (H.264, yuv420p, crf 16), never a direct video file. Time one
 frame first and say the estimate. Long clips go to a remote render machine if the user's setup has one (a render
 tool, a second PC, a farm): send a `.blend` saved with `bm.save_blend(path, pack=True)` or a folder whose script
-uses only relative paths.
+uses only relative paths; `scripts/job.py` packs such a folder, gives it one command line, and checks the frames that come back.
 
-## Step 7: hand-off to an AI model (when the user has one, or asks for passes)
+## Step 7: a video or image model, only when the user says so
 
-([AI hand-off](references/ai-handoff.md)) Two routes. **Grey-box previs** when the model must follow camera,
-timing and who-is-where but invents the look: primitives at real size, each actor a flat named colour
-(`bm.blockout`), the shot list built as cameras on paths, a playblast in seconds (`bm.playblast`), a prompt written
-second by second from the blocking, look references with one stated role each (a location still made from the
-empty set, a character sheet per character), and the generation length set to the reference's. **Render control** when the shape must stay exact: the render owns shape,
-camera and timing; the model adds only material and light. Give it what carries the meaning: the RGB render when flat painted regions matter (a cutaway, layers,
-zones), depth (near white, one fixed range for the clip) plus a photographic first frame when real 3D shape
-matters. Clay, depth, normal and mask passes come from `bm.clay_pass()`, `bm.depth_pass()`, `bm.normal_pass()`,
-`bm.mask_pass()` with no compositor. The prompt names materials and light and says to keep camera, shapes, cuts
-and timing. Measure what comes back (silhouette IoU, edge offsets in px) and redo once or drop it. Test a paid
-model with the raw render, never with another model's output.
+Calling this skill means Blender, start to finish. Only a user who asks in so many words to bring in a video or image model, or who wants depth,
+clay, normal or mask passes or a grey-box previs for one, gets the AI passes job (`blender-ai-passes`). Do not suggest it yourself.
 
 ## Step 8: check, label, hand over
 
@@ -175,12 +184,14 @@ the `note.json`, the `.blend`, the render time, and your honest weakest part. If
 
 | Thought | Reality |
 |---|---|
+| "The model looks real, now make it move" | A thing that acts is built for its movement first, in grey. Dressed first, it is built twice. |
+| "I keyed the poses and eased them" | It moves, stops, moves, stops. Overlapping wants and weight, then `move.audit` ([motion](experts/motion/README.md)). |
 | "I'll model it from scratch" | Library or the user's file first; model only what is missing. |
 | "The vase is about this big" | Real size in metres, or light, depth of field and physics all go wrong. |
 | "Slow orbit around the product" | Nothing happens. Find the event. |
 | "Looks fine in the log numbers" | Open the picture. Numbers catch black and blown, not CG. |
 | "Render the whole clip, then look" | Stills first, board next, then the long render. |
-| "The video model will fix the shape" | It won't. Shape is the render's job; the model adds material and light. |
+| "Too hard for Blender, a video model will do it" | This skill is Blender. Build it, or choose the frame that shows what is built. |
 | "Paste the render into the photo" | Light and contact never match. Build the room in 3D, or get the photo. |
 | "Hex colour straight into Base Color" | Hex is sRGB; Blender wants linear. Use `bm.srgb`. |
 | "action.fcurves / use_auto_smooth / scene.node_tree" | Changed in 4.x-5.x. Use the helpers ([setup](references/setup.md)). |
@@ -192,5 +203,5 @@ the `note.json`, the `.blend`, the render time, and your honest weakest part. If
 | "Sun from behind the camera, everything lit" | Flat, and every shadow hides behind its object. Light from the side so the product's shadow shows ([build](references/build.md), Daylight). |
 | "A few clipped pixels on a white product" | Reads as burnt white. `bm.clipped` on the product must say 0. |
 | "f/2.8 makes it look premium" | On a product in place it reads as a miniature. f/5.6-8. |
-| "An AI pass will polish the product" | It changes the product (detail counts, proportions) even when told not to. AI only for what is not the product. |
+| "An AI pass will polish it" | It changes it. The render itself has to be good enough. |
 | "Wood (or white, or brass) will look nice around it" | The surround is the user's taste: offer two or three, and make the product contrast with it. |

@@ -20,7 +20,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."
 import bm  # noqa: E402
 import bpy  # noqa: E402
 import numpy as np  # noqa: E402
-from mathutils import Vector  # noqa: E402
+from mathutils import Matrix, Vector  # noqa: E402
 
 from . import shade  # noqa: E402
 
@@ -40,7 +40,7 @@ def softbox(name, loc, target, w, h, strength=10.0, k=5600, edge=0.35, hot=0.0, 
     hot: extra brightness in the middle (0-1), the bulb behind the cloth.
     grad: None, or 'x'/'-x'/'y'/'-y': falls from full to near nothing along that side of the card (the gradient that
     makes glass, chrome and lacquer look expensive).
-    only: objects this light may touch (light linking)."""
+    only: objects this light may touch (light linking). k: kelvin, or a linear RGB colour such as one of `pair`."""
     me = bpy.data.meshes.new(name)
     me.from_pydata([(-w / 2, -h / 2, 0), (w / 2, -h / 2, 0), (w / 2, h / 2, 0), (-w / 2, h / 2, 0)], [], [(3, 2, 1, 0)])
     uv = me.uv_layers.new(name="UVMap")
@@ -67,7 +67,7 @@ def softbox(name, loc, target, w, h, strength=10.0, k=5600, edge=0.35, hot=0.0, 
         a = m.f("SUBTRACT", 1.0, a) if grad[0] == "-" else a
         v = m.f("MULTIPLY", v, m.f("ADD", 0.03, m.f("POWER", a, 1.8)))
     e = m.n("Emission")
-    e.inputs[0].default_value = (*bm.kelvin(k), 1)
+    e.inputs[0].default_value = (*(bm.kelvin(k) if isinstance(k, (int, float)) else tuple(k)[:3]), 1)
     m.set(e.inputs[1], m.f("MULTIPLY", v, strength))
     back = m.n("NewGeometry").outputs["Backfacing"]
     x = m.n("MixShader")
@@ -199,9 +199,9 @@ def meter(cam=None, objs=None, mid=0.18, high=None, scene=1.5, keep=0.0, width=1
         sel = np.zeros_like(inside)
         for j in range(0, h, step):
             for i in range(0, w, step):
-                if inside[j, i] and pick(cam, (i + 0.5) / w, (j + 0.5) / h):
+                if inside[j, i]:
                     hit = pick(cam, (i + 0.5) / w, (j + 0.5) / h)
-                    if hit[2].name in {o.name for o in objs}:
+                    if hit and hit[2].name in {o.name for o in objs}:
                         sel[j:j + step, i:i + step] = True
         area = px[sel] if sel.any() else px[inside] if inside.any() else px
     area = np.asarray(area).ravel()
@@ -465,9 +465,33 @@ def place_photo(aid, turn=0.0, strength=1.0, visible=True, backdrop="#1a1a1a"):
     return bm.world_hdri(path, strength, turn, visible, backdrop)
 
 
-def practical(loc, k=2400, power=12.0, radius=0.03, shade_col=None):
-    """A lamp that belongs to the scene (bulb, candle, sign). Pair it with something visible at the same spot."""
-    return bm.point_light("Practical", loc, power, k, radius)
+def practical(loc, k=2400, power=12.0, radius=0.03, near=(), share=0.08):
+    """The light of a lamp that belongs to the scene (bulb, candle, sign). The lens does not see it: pair it with something visible at the same spot (a dim emitter).
+    near: the things a hand's breadth away (the inside of the shade, the holder, the glass). They would burn white long before the table has light, because light falls with the square of the way; so they get a second light of their own with `share` of the
+    power, and the first one leaves them out. Returns the light, or [room light, near light] when near is given: dim both together (`cam.dim`, `wake`)."""
+    a = bm.point_light("Practical", loc, power, k, radius)
+    a.visible_camera = False
+    if not near:
+        return a
+    b = bm.point_light("Practical near", loc, power * share, k, radius)
+    b.visible_camera = False
+    bm.light_link(a, exclude=list(near))
+    bm.light_link(b, only=list(near))
+    return [a, b]
+
+
+def wake(t, on, warm=0.35, k=2700, kind="filament"):
+    """A lamp that is switched on at second `on`: (share of its power 0-1, colour in kelvin) at second t (a number or an array). filament: dark red first, the light far behind the glow (power goes with the fourth power of the heat);
+    'led': there at once, or as slowly as a dimmer is turned (warm seconds), its colour stays; 'tube': two dead flickers, then on. Key the emitter you see and the light it gives from the same numbers; the emitter leads: use the square root of the share for it."""
+    t = np.asarray(t, float) - on
+    if kind == "filament":
+        heat = np.where(t > 0, 1 - np.exp(-np.maximum(t, 0) / (warm / 2.6)), 0)
+        kel = 1100 + (k - 1100) * heat
+        return np.where(t > 0, (kel / k) ** 6 * heat, 0.0), kel
+    if kind == "tube":
+        return np.where(t > warm, 1 - 0.25 * np.exp(-(t - warm) / 0.5), np.where(((t > 0) & (t < 0.05)) | ((t > warm * 0.55) & (t < warm * 0.55 + 0.07)), 0.6, 0.0)), np.full(np.shape(t), float(k))
+    u = np.clip(t / max(warm, 1e-3), 0, 1)
+    return u * u * (3 - 2 * u), np.full(np.shape(t), float(k))
 
 
 def haze(size=8.0, density=0.02, centre=(0, 0, 1), aniso=0.55, colour=(1, 1, 1)):
@@ -484,3 +508,75 @@ def haze(size=8.0, density=0.02, centre=(0, 0, 1), aniso=0.55, colour=(1, 1, 1))
     bm.assign(ob, m.m)
     ob.visible_shadow = False
     return ob
+
+
+def blinds(sun_dir, target, n=16, width=1.6, slat=0.05, pitch=0.045, tilt=35, away=0.9, name="Blinds"):
+    """Real slats between a sun and the set: bars of light across the wall, the floor and a matte product (on gloss they hardly
+    show). sun_dir: `bm.sun_direction(lamp)`. Keep the sun small (angle 0.3-0.8). Returns the slats, all children of the first
+    entry, an empty: move it along its own Z by one pitch for a crawl that loops, or turn each slat for blinds that open."""
+    d = Vector(sun_dir).normalized()
+    hub = bpy.data.objects.new(name, None)
+    bpy.context.scene.collection.objects.link(hub)
+    hub.location = Vector(target) - d * away
+    x = d.cross(Vector((0, 0, 1))).normalized()
+    y = Vector((0, 0, 1)).cross(x).normalized()
+    hub.rotation_mode = "QUATERNION"
+    hub.rotation_quaternion = Matrix((x, y, Vector((0, 0, 1)))).transposed().to_quaternion()
+    m = bpy.data.materials.new(name)
+    m.use_nodes = True
+    me = bpy.data.meshes.new(name)
+    a, b = width / 2, slat / 2
+    me.from_pydata([(-a, -b, 0), (a, -b, 0), (a, b, 0), (-a, b, 0)], [], [(0, 1, 2, 3)])
+    me.materials.append(m)
+    out = [hub]
+    for i in range(n):
+        o = bpy.data.objects.new(f"{name} {i}", me)
+        bpy.context.scene.collection.objects.link(o)
+        o.parent, o.location, o.rotation_euler.x = hub, (0, 0, (i - (n - 1) / 2) * pitch), math.radians(tilt)
+        o.visible_camera = o.visible_glossy = o.visible_diffuse = False
+        out.append(o)
+    return out
+
+
+def pair(name="evening"):
+    """Two colour temperatures or tints that belong together, as (key, rim or backdrop) in linear RGB: 'evening' 3200/9000 K, 'window'
+    5600/2400 K, 'neon' magenta/cyan, 'leaf' warm white/green, 'ember' amber/deep red. On matte keep the coloured side one or two
+    stops under the key; never tint the key when the product's colour must be true."""
+    return {"evening": (bm.kelvin(3200), bm.kelvin(9000)), "window": (bm.kelvin(5600), bm.kelvin(2400)), "neon": ((1, .16, .55), (.10, .62, 1)),
+            "leaf": (bm.kelvin(4300), (.30, 1, .42)), "ember": (bm.kelvin(2700), (1, .12, .05))}[name]
+
+
+def _props():
+    from . import props; return props
+
+
+def window_gobo(way, w=.60, h=.80, bars=(2, 3), bar=.030, at=1.3, target=(0, 0, .02), shift=(.0, .0)):
+    """an opening with glazing bars between the sun and the table: the light comes in as window light, with the bars' soft shadows. Seen by nothing but the sun."""
+    q = way.to_track_quat("-Z", "Y"); c = Vector(target) - way*at; P, F = [], []
+    def box(x0, x1, y0, y1):
+        b = len(P); P.extend(c + q @ Vector((x + shift[0], y + shift[1], 0)) for x, y in ((x0, y0), (x1, y0), (x1, y1), (x0, y1))); F.append((b, b + 1, b + 2, b + 3))
+    for i in range(1, bars[0]): x = -w/2 + w*i/bars[0]; box(x - bar/2, x + bar/2, -h/2, h/2)
+    for j in range(1, bars[1]): y = -h/2 + h*j/bars[1]; box(-w/2, w/2, y - bar/2, y + bar/2)
+    for a in ((-3, -w/2, -3, 3), (w/2, 3, -3, 3), (-w/2, w/2, -3, -h/2), (-w/2, w/2, h/2, 3)): box(*a)
+    ob = _props().mesh("Window gobo", [tuple(p) for p in P], F, shade.soft_touch("Gobo", "#000000", .9))
+    ob.visible_camera = ob.visible_glossy = ob.visible_diffuse = ob.visible_transmission = False; return ob
+
+
+def photo_room(aid, look, level=.42, balance=.9, tint=(1, 1, 1), clean=.75, seen=1.):
+    """the photographed room as light, reflections and background, mixed over the world that is there. Returns (its share 0-1, its Background node, sockets to drive)."""
+    man = shade.library("hdri", aid)
+    if not man: raise FileNotFoundError(f"photo {aid} is not on this machine: name it in the job's assets")
+    nt = bpy.context.scene.world.node_tree; N, L = nt.nodes, nt.links; bg = bm.node(nt, "BACKGROUND")
+    env = N.new("ShaderNodeTexEnvironment"); env.image = bpy.data.images.load(man["files"]["hdri"], check_existing=True)
+    w, h = env.image.size; px = np.empty(w*h*4, np.float32); env.image.pixels.foreach_get(px); px = px.reshape(h, w, 4)[::4, ::4, :3]; lat = np.cos((np.arange(px.shape[0]) + .5)/px.shape[0]*math.pi - math.pi/2)[:, None, None]
+    lum = px.mean(2, keepdims=True); px = px*np.minimum(1, np.median(lum)*25/np.maximum(lum, 1e-6)); avg = (px*lat).sum((0, 1))/(lat.sum()*px.shape[1]); g = float(avg.mean()); wb = (g/np.maximum(avg, 1e-6))**balance
+    mp = N.new("ShaderNodeMapping"); mp.inputs["Rotation"].default_value[2] = math.radians(90 - 360*look); tc = N.new("ShaderNodeTexCoord"); L.new(tc.outputs["Generated"], mp.inputs[0]); L.new(mp.outputs[0], env.inputs[0])
+    mu = N.new("ShaderNodeVectorMath"); mu.operation = "MULTIPLY"; mu.inputs[1].default_value = tuple(float(a*b) for a, b in zip(wb, tint)); cp = N.new("ShaderNodeVectorMath"); cp.operation = "MINIMUM"; cp.inputs[1].default_value = (float(np.median(lum))*25,)*3; L.new(env.outputs[0], cp.inputs[0]); L.new(cp.outputs[0], mu.inputs[0])   # the picture's own sun is cut off: the set has its own
+    t2 = N.new("ShaderNodeVectorMath"); t2.operation = "MULTIPLY"; t2.inputs[1].default_value = (1, 1, 1); L.new(mu.outputs[0], t2.inputs[0])
+    # a room's coloured walls dye a white product: what lights it is taken most of the way to neutral, what the camera sees keeps its colours
+    bw = N.new("ShaderNodeRGBToBW"); L.new(t2.outputs[0], bw.inputs[0]); gm = N.new("ShaderNodeMix"); gm.data_type = "RGBA"; gm.inputs["Factor"].default_value = clean; L.new(t2.outputs[0], gm.inputs["A"]); L.new(bw.outputs[0], gm.inputs["B"])
+    lp = N.new("ShaderNodeLightPath"); cm = N.new("ShaderNodeMix"); cm.data_type = "RGBA"; L.new(lp.outputs["Is Camera Ray"], cm.inputs["Factor"]); L.new(gm.outputs["Result"], cm.inputs["A"]); up = N.new("ShaderNodeVectorMath"); up.operation = "MULTIPLY"; up.inputs[1].default_value = (seen,)*3; L.new(t2.outputs[0], up.inputs[0]); L.new(up.outputs[0], cm.inputs["B"])   # seen: how much brighter the camera sees it than the set is lit by it (a garden outside, a dim room inside)
+    b2 = N.new("ShaderNodeBackground"); L.new(cm.outputs["Result"], b2.inputs[0]); b2.inputs[1].default_value = level/g
+    ms = N.new("ShaderNodeMixShader"); o = next(n for n in N if n.type == "OUTPUT_WORLD"); L.new(bg.outputs[0], ms.inputs[1]); L.new(b2.outputs[0], ms.inputs[2]); L.new(ms.outputs[0], o.inputs[0]); ms.inputs[0].default_value = 1
+    print("PHOTO", aid, "look", look, "avg", [round(float(x), 3) for x in avg], flush=True)
+    return dict(share=ms.inputs[0], strength=b2.inputs[1], tint=t2.inputs[1], unit=1/g)

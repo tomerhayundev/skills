@@ -20,7 +20,9 @@ needs blocking for an AI video model (AI model passes).
 Four good shots with different backgrounds, light and time of day read as clips pasted together, not as a film.
 A film has **one idea**, said in a sentence, **one place**, and **one light that changes for a reason**; every shot
 belongs to it. Cuts between cameras inside that one place are the normal way to build it; one continuous
-take suits a calm ask, with an event in it. Different sets belong in separate stills or clips. Check: cover the product in the contact sheet; do the frames still look like one film?
+take suits a calm ask, with an event in it. Sets that differ for no reason belong in separate clips. **Several places on purpose** (a range or a collection, a journey, a montage, one shape in many looks) is a
+different film: then something else holds it together and has to be decided first, such as the beat, the same framing of every product, one
+colour, or one movement carried over each cut. Check: cover the product in the contact sheet; do the frames still look like one film?
 
 ## Brief
 
@@ -31,12 +33,16 @@ take suits a calm ask, with an event in it. Different sets belong in separate st
 
 ## Read
 
+- [experts/camera/ideas](../../experts/camera/ideas.md): seven kinds of film with an idea in them, by field. Read it
+  before the shot list when the ask wants an idea and has none.
+- [experts/camera/asks](../../experts/camera/asks.md): several products in one film, a joke, "like the big brands".
+- [experts/camera/edit](../../experts/camera/edit.md): shot lengths by mood, beats, cuts that carry, special lenses, sound.
 - [experts/camera/cinematic](../../experts/camera/cinematic.md): shot list, one lens family, layers, shot lists by
   kind of film (each inside one place and light).
 - [motion](../../references/motion.md): keys, camera paths, speed ramps, timing, drops and physics.
 - The light and set files for the place ([experts/README](../../experts/README.md)).
 - Calls: `bm.camera_path`, `bm.cuts(..., movers=)`, `cam.coverage`, `cam.push_in`, `cam.slide`, `cam.skim`,
-  `cam.rack`, `hand=`, `reveal.spray`, `reveal.steam`, `snow.fall`, `nature.wind`, `cam.audit`, `finish.look`,
+  `cam.rack`, `cam.film` (board, one still a shot, full), `cam.beats`, `hand=`, `reveal.spray`, `reveal.steam`, `snow.fall`, `nature.wind`, `cam.audit`, `finish.look`,
   `finish.develop`.
 
 ## Order of work

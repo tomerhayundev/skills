@@ -13,7 +13,7 @@ Status: full
 
 The room or the furniture is what the picture is about. Not when a small product stands in a room and the product is
 what is sold (product in a place). These sets are built for what the lens sees: not a floor plan, an architectural
-drawing or a walk through a whole building. Say so when that is asked.
+drawing or a whole building. A walk through one or two rooms can be built when everything on the path is; say what a larger one would take.
 
 ## Brief
 
@@ -28,6 +28,7 @@ drawing or a walk through a whole building. Say so when that is asked.
 - [experts/lighting/place](../../experts/lighting/place.md): window, sun, fill, evening lamp.
 - [experts/material/surfaces](../../experts/material/surfaces.md): scans, fabric, wood.
 - [props/dressing](../../experts/props/dressing.md); furniture line in [product/build](../../experts/product/build.md).
+- [experts/camera/asks](../../experts/camera/asks.md), "A walk through a room", when the camera moves through it.
 - Calls: `room.lounge_chair`, `room.beam`, `room.cushion`, `room.rug`, `room.curtain`, `room.picture`,
   `room.side_table`, `sets.boards_floor`, `sets.table`, `light.window`, `light.practical`, `bm.relief_patch`,
   `scripts/fetch_asset.py search model chair`. The `living_room` scene in `scripts/examples/scenes.py`.

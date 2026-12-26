@@ -1,4 +1,6 @@
-# Motion: animation that reads as filmed
+# Motion: cameras, light, loops, liquids and timing in Blender
+
+Anything that acts by itself, is thrown, falls or hangs: [experts/motion](../experts/motion/README.md) first. This file is for what an operator and a lighting crew do, and for Blender's own tools.
 
 ## Keys and easing
 
@@ -25,7 +27,7 @@
 | Light sweep | Glossy products, a premium feel | Animate an area light's rotation; the highlight crossing the face is the event |
 | Rack focus | Two subjects at different depth | Animate `dof.focus_distance` |
 | Through the action | Liquids, mechanisms, builds | Camera at the object's scale, inside the event; arc up and over instead of pulling straight back through geometry |
-| Real cuts | A launch or a film of any length, inside one place and light; one take for a calm ask | Several cameras bound to timeline markers; different angle and distance per shot; the product need not be in every frame |
+| Real cuts | A launch or a film of any length, inside one place and light; one take for a calm ask, a walk through a place, or when asked | Several cameras bound to timeline markers; different angle and distance per shot; the product need not be in every frame |
 | Foreground reveal | A place, a set, an environment | Slide past a dark element close to the lens (a rock, a pillar, a door frame) to uncover the set: the fast-moving foreground against the slow background is the parallax that sells depth; haze toward the distance (atmosphere layer) sells the scale. Keep the foreground out of focus and off the subject |
 | Specimen film | A craft or natural-material object (wood, stone, ceramic, leather, a tool) | An editorial card (the object small on white or paper, a short text block) opens and closes a slow macro travel along the material at shallow focus, over its cut face or end grain. Calm, archival, no music hits; the material is the event. Model the end grain or cut face properly first: rings and radial cracks on wood, the break of stone |
 
@@ -45,8 +47,8 @@ looks shaky.
 Key the path's `offset_factor` with three or four keys (fast-slow-fast) and set Bezier handles, or cut on the
 slow part so the cut hides inside the ramp.
 
-**A 10-15 s product ad, as a starting structure** (adapt to the event): 0-1.5 s dark open with a rim or the light
-coming up; 1.5-3.5 s macro on one material, shallow focus; 3.5-6.5 s the hero with a slow push and a light sweep,
+**A 10-15 s product ad, one classic structure** (for a glossy product with no story of its own; do not use it for the next ask as well): 0-1.5 s a first
+gleam, colour or shadow; 1.5-3.5 s macro on one material, shallow focus; 3.5-6.5 s the hero with a slow push and a light sweep,
 held 1-2 s; 6.5-8.5 s one feature beat or rack focus; 8.5-10 s a clean end frame held 2 s, rendered without text
 so the type is added in the edit. Shot vocabulary clients expect: hero, detail close-up, exploded or technical
 view, in-use or lifestyle, 360 turntable. One master scene makes all of them.
@@ -78,6 +80,9 @@ push-in so the camera finishes where the light lands.
   at that true time step. Never interpolate frames afterwards: water and fine motion smear.
 - Motion blur: Cycles shutter 0.45-0.5; turn it off on the frames beside a cut and on every frame sent to an AI
   model as control or first frame. Drops that loop: key them at each wrap too, or blur smears one back to its start.
+- A mesh rebuilt every frame (a voxel remesh over a pour, a fluid cache) gets `ob.cycles.use_deform_motion = False`:
+  when two neighbouring frames happen to have the same number of points, the blur joins unrelated points and that one
+  frame comes out hatched. Find such frames by comparing each with the mean of its two neighbours.
 
 ## Drops, bounces, slow motion
 

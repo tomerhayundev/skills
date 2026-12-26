@@ -30,6 +30,10 @@ def _load(path):
     return img, a.reshape(h, w, 4).astype(np.float64)
 
 
+# a real room lit by one sun through its window: keep its blacks and its warmth, add only what the glass and the film add
+ROOM = dict(white=0, neutral=0, crisp=0, soft=0.55, halation=0.05, grain=0.0045, vignette=0.16)
+
+
 def look(path):
     """What `develop` would set for this picture: {'gain', 'balance'}. For a clip measure ONE well lit frame and pass it to
     every frame (develop(..., look=L)), or brightness and colour breathe from frame to frame."""
@@ -49,13 +53,16 @@ def _measure(c):
     return {"gain": float(np.clip(0.93 / max(top, 1e-3), 1.0, 1.35)), "balance": bal}
 
 
-def develop(path, out=None, strength=1.0, bloom=0.10, soft=0.0, crisp=0.7, grain=0.0022, vignette=0.10, seed=0, white=1.0, neutral=0.45, look=None):
+def develop(path, out=None, strength=1.0, bloom=0.10, soft=0.0, crisp=0.7, grain=0.0022, vignette=0.10, seed=0, white=1.0, neutral=0.45, look=None, halation=0.0, ev=0.0, cool=0.0, warm=0.0):
     """bloom: share of light above ~70% that spreads (warm, wide). soft: lens blur in px at 1080 wide, for a
     vintage lens only. crisp: the sharpening every camera and photo editor applies when a big sensor is shrunk to a
     post; a render without it measures at half the fine detail of a photograph. 0 when frames are scaled later. grain: standard
     deviation in the mid-tones. vignette: darkening in the far corners. Pass a new seed for every frame of a clip.
     white 0-1: brings the light end up to where a camera puts it (near 93%); 0 for a picture meant to be dim.
-    neutral 0-1: how much of a colour cast on the near-grey surfaces is taken out; 0 keeps a sunset orange."""
+    neutral 0-1: how much of a colour cast on the near-grey surfaces is taken out; 0 keeps a sunset orange.
+    halation (0.1-0.25): the red rim old film puts round a lamp or a bright edge against dark; 0 on white grounds.
+    ev, cool (blue into the shadows), warm (amber into the lights), 0.02-0.05: a step of grade for one act of a film. Change one at a
+    time, and only at a cut."""
     img, a = _load(path)
     h, w = a.shape[:2]
     c = a[..., :3]
@@ -69,6 +76,16 @@ def develop(path, out=None, strength=1.0, bloom=0.10, soft=0.0, crisp=0.7, grain
         c = c * up[..., None]
         over = np.clip(c.max(-1) - 1, 0, None)[..., None]
         c = np.clip(c + over * 0.5 * (1 - np.clip(c, 0, 1)), 0, 1)
+    if ev:
+        c = np.clip(c * 2 ** (ev / 2.2), 0, 1)
+    if cool or warm:
+        lum = (c @ _Y)[..., None]
+        c = np.clip(c + cool * (1 - lum) ** 2 * lum ** 0.35 * np.array([-0.5, 0.05, 1.0]) + warm * lum ** 2 * np.array([1.0, 0.35, -0.8]), 0, 1)
+    if halation:
+        lum = c @ _Y
+        hot = np.clip((lum - 0.72) / 0.28, 0, 1)[..., None]
+        rim = np.clip(_blur(hot, 16 * w / 1080) - 0.7 * hot, 0, 1)  # the edge, not the lamp itself
+        c = 1 - (1 - c) * (1 - np.clip(rim * np.array([1.0, 0.28, 0.0]) * halation * 7, 0, 1))
     if soft:
         b = _blur(c, max(0.2, soft * w / 1080))
         c = b + (c - b) * 0.15

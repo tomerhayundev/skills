@@ -44,7 +44,7 @@ with the water still moving." If you cannot write it, the shot is not ready.
 2. The event and its cause.
 3. The move, one sentence; the cuts if more than one shot.
 4. Format and length; the look (light, backdrop, mood) from the brand's own site and colours.
-5. What is real, rendered and AI; which files are the truth.
+5. What is real footage and what is rendered; which files are the truth.
 
 ## Beats for clips
 
@@ -73,4 +73,4 @@ picked:
 ## Backdrop choice
 
 Render the same frame on three or four backdrops (a light neutral grey, a warm cream, a dark one, one brand
-colour) and let the user pick, or pick the one that separates the product best. Light grey is the safe default.
+colour) and let the user pick, or pick the one that separates the product best. Light grey is safe for a shop picture; in a film the mood of the ask chooses.

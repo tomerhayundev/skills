@@ -160,7 +160,7 @@ flowchart TB
 
 ## Blender and 3D
 
-One master skill for finished 3D work in Blender, and ten specialists broken out of it.
+One master skill for finished 3D work in Blender, and eleven specialists broken out of it.
 
 <table>
 <tr>
@@ -179,7 +179,8 @@ at every render and hands over finished files.
   ready code behind them and finished example scenes to start from.
 - **Looked at, not assumed.** Number checks on every model and picture, and a cold critic comparing
   against real photos.
-- **Every kind of job.** Stills, products in a place, reveals, loops, films, rooms, nature, web and print
+- **Every kind of job.** Stills, products in a place, reveals, loops, films, rooms, nature, living characters that act,
+  web and print
   3D files, passes for image and video models, and rendering a finished file.
 - **Yours, on your machine.** The user's own files and free CC0 libraries; no account or key.
 
@@ -205,14 +206,14 @@ flowchart TB
     direction LR
     s0["Product still"]:::spec ~~~ s1["Product in a place"]:::spec ~~~ s2["Product reveal"]:::spec ~~~ s3["Turntable, loop and showcase"]:::spec
     s4["Cinematic film"]:::spec ~~~ s5["Interior and furniture"]:::spec ~~~ s6["Nature scene"]:::spec ~~~ s7["Web and print 3D files"]:::spec
-    s8["Passes for AI models"]:::spec ~~~ s9["Render a finished file"]:::spec
+    s8["A living subject that acts"]:::spec ~~~ s9["Passes for AI models"]:::spec ~~~ s10["Render a finished file"]:::spec
   end
   master ==> full
   classDef master fill:#6d4aff,stroke:#4a2fd1,stroke-width:3px,color:#ffffff,font-weight:bold
   classDef spec fill:#ece7ff,stroke:#6d4aff,stroke-width:1.5px,color:#2b1d70
   classDef early fill:#f7f5ff,stroke:#8f7bff,stroke-width:1.5px,stroke-dasharray:5 4,color:#4a3a9a
   style full fill:transparent,stroke:#6d4aff
-  linkStyle 7 stroke:#6d4aff,stroke-width:2.5px
+  linkStyle 8 stroke:#6d4aff,stroke-width:2.5px
 ```
 
 | Specialist | What it does | Install |
@@ -225,6 +226,7 @@ flowchart TB
 | [blender-interior](plugins/blender-interior/skills/blender-interior/SKILL.md) | Rooms and furniture in Blender: a room corner or a piece of furniture at real size, sun through a window, scanned surfaces, or your own room rebuilt from a photo. | `claude plugin install blender-interior@tomerhayundev-skills` |
 | [blender-nature-scene](plugins/blender-nature-scene/skills/blender-nature-scene/SKILL.md) | Nature in Blender at ground level: forest floor, meadow, rocks, sand, water, snow and wind, with low side sun and layered cover. | `claude plugin install blender-nature-scene@tomerhayundev-skills` |
 | [blender-web-3d](plugins/blender-web-3d/skills/blender-web-3d/SKILL.md) | 3D files from Blender: GLB and glTF for web and AR, STL for print, FBX for games, and clean-up of rough models, each checked in an empty scene before delivery. | `claude plugin install blender-web-3d@tomerhayundev-skills` |
+| [blender-living-subject](plugins/blender-living-subject/skills/blender-living-subject/SKILL.md) | Animals, people, creatures and mascots that act, built, furred, rigged, animated and rendered in Blender, with the action and the props the same from shot to shot. | `claude plugin install blender-living-subject@tomerhayundev-skills` |
 | [blender-ai-passes](plugins/blender-ai-passes/skills/blender-ai-passes/SKILL.md) | Blender passes for image and video models: grey-box previs, depth, clay, normal and mask, with the prompt and a measurement of what came back. | `claude plugin install blender-ai-passes@tomerhayundev-skills` |
 | [blender-render-file](plugins/blender-render-file/skills/blender-render-file/SKILL.md) | Renders a finished .blend as it is: audit first, a timed test frame and an estimate, then the job, never saving over the file. | `claude plugin install blender-render-file@tomerhayundev-skills` |
 <!-- /family:blender-master -->

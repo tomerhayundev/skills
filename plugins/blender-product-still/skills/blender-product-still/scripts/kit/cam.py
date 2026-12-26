@@ -46,13 +46,37 @@ def ease(t, kind="smooth"):
     return t
 
 
+def roll_ease(t, start=0.35, rise=0.22, end=0.10):
+    """0-1 to 0-1 as a pushed dolly runs: already rolling at the cut, up to speed early, a long run-out, and still creeping at
+    the last frame. start, end: speed there as a share of the top speed; rise: when the top speed is reached."""
+    n, t = 60, max(0.0, min(1.0, t))
+    s = lambda x: x * x * (3 - 2 * x)
+    v = lambda q: start + (1 - start) * s(q / rise) if q < rise else end + (1 - end) * (1 - s((q - rise) / (1 - rise)))
+    w = lambda b: sum(v((i + 0.5) / n * b) for i in range(n)) * b / n
+    return w(t) / w(1.0)
+
+
+PASS = dict(start=0.90, end=0.70, lag=0.04)  # for `leave` in a shot of 1-2 seconds: moving when it is cut in, still moving when it is cut out
+
+
+def leave(t, at0, at1, aim0, aim1, lag=0.09, **k):
+    """Leaving a detail for the whole place, moved by a person and not by a curve. When distance, orbit, height and aim share one
+    ease that starts and stops dead, the move reads as computed. Here the distance grows by equal shares of itself (linear metres
+    rush out of a close-up), the orbit follows the pull a little late and the tilt later still. at: (az, el, dist).
+    Returns (at, aim) for a shot's move; give the shot hand=0.35 too, and keep dist1/dist0 under about 1.6 in 3 seconds."""
+    late = lambda d: roll_ease((t - d) / (1 - d) if t > d else 0.0, **{**k, "start": 0.0}) if d else roll_ease(t, **k)
+    a, b, c = late(0), late(lag), late(lag * 1.8)
+    m = lambda x, y, q: x + (y - x) * q
+    return (m(at0[0], at1[0], b), m(at0[1], at1[1], b), at0[2] * (at1[2] / at0[2]) ** a), tuple(m(x, y, c) for x, y in zip(aim0, aim1))
+
+
 # ------------------------------------------------------------------------------------------------ stills
 
 
 def place_at(c, dist, az, el):
     """A point `dist` from c. az 0 = in front (-Y side), positive = to the camera's right; el up from the table."""
     a, e = math.radians(az), math.radians(el)
-    return c + Vector((math.sin(a) * math.cos(e), -math.cos(a) * math.cos(e), math.sin(e))) * dist
+    return Vector(c) + Vector((math.sin(a) * math.cos(e), -math.cos(a) * math.cos(e), math.sin(e))) * dist
 
 
 def hero(objs, lens=85, az=-25, el=8, fill=0.62, fstop=8, at=(0.5, 0.48), roll=0.0, focus=None, name="Camera", floor=0.004):
@@ -127,8 +151,12 @@ def drive(cam, start, frames, path, aim, focus=None, lens=None, roll=None, hand=
         if hand:
             def sway(k, f0):
                 return sum(math.sin(2 * math.pi * f0 * m * s + ph[(k * 3 + j) % 12]) * w for j, (m, w) in enumerate(((1, 0.6), (2.3, 0.28), (5.1, 0.10))))
-            p = p + Vector((sway(0, 0.23), sway(1, 0.19), sway(2, 0.27) * 0.7)) * d * 0.0035 * hand
-            a = a + Vector((sway(2, 0.31), 0, sway(3, 0.37))) * d * 0.0030 * hand
+            go = Vector((sway(0, 0.23), sway(1, 0.19), sway(2, 0.27) * 0.7)) * d * 0.0035 * hand
+            look = Vector((sway(2, 0.31), 0, sway(3, 0.37))) * d * 0.0030 * hand
+            steep = math.degrees(math.asin(min(1.0, abs((a - p).z) / max(d, 1e-9))))
+            if steep > 60:  # looking down, a hand's sideways sway would spin the whole picture: move both ends together
+                look = go + (look - go) * max(0.0, 1 - (steep - 60) / 20)
+            p, a = p + go, a + look
         q = (a - p).to_track_quat("-Z", "Y")
         r = roll(t) if roll else 0.0
         if hand:
@@ -296,9 +324,10 @@ def dim(lights, frames, level):
 def cut_list(shots, lights=None, streak=None, apart=1000):
     """Several cameras in one set, each shot in its own block of frames, so motion blur and keys never cross a cut.
     shots: [{'sec': 1.5, 'lens': 100, 'fstop': 22, 'move': f}]; f(t), t 0-1, returns {'at': (az, el, dist), 'aim': (x, y, z)} and,
-    when wanted, 'roll' (degrees), 'light': {name: level} (names of `lights`; one left out is off), 'streak': s
+    when wanted, 'roll' (degrees), 'lens' (mm, for a zoom), 'light': {name: level} (names of `lights`; one left out is off), 'streak': s
     (slides the card `streak`, see `light.streak`), 'focus' (metres), 'set': g, where g(frame) keys anything else.
-    Returns [(camera, frame), ...] in film order, for `render_cuts`. Meter before calling it."""
+    A shot may also carry 'hand' (sway of a person, 1), 'ramp' (a function of t that bends time, or a `cam.ease` name)
+    and 'glass' (a dict for `cam.glass`). Returns [(camera, frame), ...] in film order, for `render_cuts`. Meter before it."""
     from .light import streak as stand
 
     fps, rows = bpy.context.scene.render.fps, []
@@ -306,13 +335,29 @@ def cut_list(shots, lights=None, streak=None, apart=1000):
         n, base = max(2, round(sh["sec"] * fps)), (i + 1) * apart
         c = bm.camera((0, -1, 0.1), (0, 0, 0), sh.get("lens", 85), fstop=sh.get("fstop", 16), name=f"Cut {i + 1}")
         c.rotation_mode = "QUATERNION"
+        if sh.get("glass"):
+            glass(c, **sh["glass"])
+        bend, hand, way = sh.get("ramp"), sh.get("hand", 0.0), {}
         for j in range(-1, n + 1):  # one frame beyond each end: motion blur needs a neighbour
-            f, q = base + j, sh["move"](min(1.0, max(0.0, j / (n - 1))))
+            t = min(1.0, max(0.0, j / (n - 1)))
+            f, q = base + j, sh["move"](ease(t, bend) if isinstance(bend, str) else bend(t) if bend else t)
             az, el, dist = q["at"]
             aim = Vector(q["aim"])
             c.location = place_at(aim, dist, az, el)
+            if hand:
+                a = j / fps
+                sw = [sum(w * math.sin(2 * math.pi * f0 * m * a + 1.7 * k + 2.1 * i) for m, w in ((1, 0.6), (2.3, 0.28), (5.1, 0.1))) for k, f0 in enumerate((0.23, 0.19, 0.27, 0.31, 0.37))]
+                go, look = Vector(sw[:3]) * dist * 0.0035 * hand, Vector((sw[3], 0, sw[4])) * dist * 0.003 * hand
+                if abs(el) > 60:  # looking down, a hand's sideways sway would spin the whole picture: move both ends together
+                    look = go + (look - go) * max(0.0, 1 - (abs(el) - 60) / 20)
+                c.location += go
+                aim = aim + look
+            if "lens" in q:
+                c.data.lens = q["lens"]
+                c.data.keyframe_insert("lens", frame=f)
             r = (aim - c.location).to_track_quat("-Z", "Y") @ Matrix.Rotation(math.radians(q.get("roll", 0)), 3, "Z").to_quaternion()
             c.rotation_quaternion = -r if c.rotation_quaternion.dot(r) < 0 else r
+            way[f] = c.location.copy(), c.rotation_quaternion.copy()
             c.data.dof.focus_object = None
             c.data.dof.focus_distance = q.get("focus", dist)
             c.keyframe_insert("location", frame=f)
@@ -326,7 +371,139 @@ def cut_list(shots, lights=None, streak=None, apart=1000):
                 streak.keyframe_insert("rotation_euler", frame=f)
             if "set" in q:
                 q["set"](f)
+        for f, a, b in ((base - 1, base, base + 1), (base + n, base + n - 1, base + n - 2)):  # a shot is cut in and out on the move: the
+            v = way[a], way[b]  # neighbour carries on, or the end frames get half the blur
+            c.location, c.rotation_quaternion = v[0][0] * 2 - v[1][0], (v[0][1] * 2 - v[1][1]).normalized()
+            c.keyframe_insert("location", frame=f)
+            c.keyframe_insert("rotation_quaternion", frame=f)
         rows += [(c, base + j) for j in range(n)]
+    return rows
+
+
+def play(rows, act, fps=None):
+    """Lets everything that moves by itself run through a `cut_list`: calls act(frame, second) for every frame that will be drawn, with the film's own running second, and once beyond both ends of every shot, so that blur is right there too. In act set the
+    places and key them on `frame` (or call `skinned.go`-like setters). cut_list numbers its shots 1000, 2000, ...; the film's seconds run straight on over the cuts. For action that repeats or slips at a cut give your own clock inside act.
+    rows: what cut_list returned. Returns {film frame counted from 0: scene frame}."""
+    fps = fps or bpy.context.scene.render.fps
+    first = {}
+    for n, (c, f) in enumerate(rows):
+        first.setdefault(c.name, [n, f, f])[2] = f
+    for n, a, b in first.values():
+        for f in range(a - 1, b + 2):
+            act(f, max(0.0, (n + f - a) / fps))
+    return {n: f for n, (c, f) in enumerate(rows)}
+
+
+def beats(bpm, counts, fps=None):
+    """Shot lengths in seconds from a rhythm: counts in beats ([2, .5, .5, 1, 4]) at `bpm`, rounded to whole frames without drifting
+    from the music. Give them to the 'sec' of a `cut_list`; every cut then lands on the beat."""
+    fps = fps or bpy.context.scene.render.fps
+    out, at, last = [], 0.0, 0
+    for c in counts:
+        at += c * 60.0 / bpm * fps
+        out.append((round(at) - last) / fps)
+        last = round(at)
+    return out
+
+
+def dolly_zoom(t, dist, lens0, lens1, kind="smooth"):
+    """The subject keeps its size while the room behind it swells or falls away: {'lens', 'dist'} at t (0-1) for a `cut_list` move.
+    dist belongs to lens0. 35 to 100 pulls the backdrop up behind the subject. It needs things at 3 to 10 times the distance."""
+    f = lens0 + (lens1 - lens0) * ease(t, kind)
+    return {"lens": f, "dist": dist * f / lens0}
+
+
+def snap(t, over=0.06):
+    """An ease that arrives fast, goes `over` (a share of the travel) too far and settles: playful things, never jewellery."""
+    s = {0.04: 1.0, 0.06: 1.25, 0.08: 1.5, 0.10: 1.7}.get(over, 1.0 + 12 * (over - 0.04))
+    return 1 + (s + 1) * (t - 1) ** 3 + s * (t - 1) ** 2
+
+
+def glass(cam, squeeze=1.0, blades=0, turn=0.0, fstop=None):
+    """The character of the lens. squeeze: 1.33-2 draws out-of-focus lights as tall ovals, the anamorphic look (frame wide,
+    2.39:1, at f/2-4 with lights behind); blades: 5-7 gives cornered discs, 0 round ones."""
+    d = cam.data.dof
+    d.aperture_ratio, d.aperture_blades, d.aperture_rotation = squeeze, blades, math.radians(turn)
+    if fstop:
+        d.aperture_fstop = fstop
+
+
+_TILT = """
+shader camera(float focal_length = 50.0, vector plane_point = vector(0, 0, 1), vector plane_normal = vector(0, 0, 1),
+              output point position = 0.0, output vector direction = 0.0, output color throughput = 1.0)
+{
+  vector sensor_size;
+  getattribute("cam:sensor_size", sensor_size);
+  point spot = (camera_shader_raster_position() - point(0.5)) * sensor_size / focal_length;
+  vector ray = vector(spot.x, spot.y, 1.0);
+  float toward = dot(ray, plane_normal);
+  float far = dot(plane_point, plane_normal) / (fabs(toward) < 1e-6 ? 1e-6 : toward);
+  if (far <= 0.0 || far > 1000.0) far = 1000.0;
+  getattribute("cam:aperture_position", position);
+  position *= focal_length * 1e-3;
+  direction = normalize(vector(ray * far) - vector(position));
+}
+"""
+
+
+def focus_plane(cam, point, normal, fstop=None, frame=None):
+    """A tilting lens: focus lies on any plane through `point` (world) with this `normal`, not only straight across the view. Give it the table top
+    (0, 0, 1) and everything on the table is sharp from front to back at f/2.8 while what stands behind melts; give it an upright
+    plane that cuts the scene lengthwise and a real street turns into a miniature. Blender 5+ and Cycles; a GPU must be OptiX.
+    Call it after the camera stands; with `frame` it is keyed, so call it on every frame of a move."""
+    import addon_utils  # noqa: F401
+    from cycles import osl
+
+    c = cam.data
+    first = c.type != "CUSTOM"
+    if fstop:
+        c.dof.use_dof, c.dof.aperture_fstop = True, fstop
+    if first:
+        t = bpy.data.texts.get("kit_tilt") or bpy.data.texts.new("kit_tilt")
+        t.clear()
+        t.write(_TILT)
+        c.type, c.custom_mode, c.custom_shader = "CUSTOM", "INTERNAL", t
+        bpy.context.scene.cycles.shading_system = True
+        if not osl.update_custom_camera_shader(c, lambda kind, text: print("LENS", kind, text)) and not c.custom_bytecode:
+            c.type = "PERSP"
+            raise RuntimeError("the tilting lens did not compile; the camera is a normal one again")
+    bpy.context.view_layer.update()
+    m = cam.matrix_world.inverted()
+    p, n = m @ Vector(point), (m.to_3x3() @ Vector(normal)).normalized()
+    q = c.cycles_custom
+    q["focal_length"], q["plane_point"], q["plane_normal"] = float(c.lens), (p.x, p.y, -p.z), (n.x, n.y, -n.z)
+    if frame is not None:
+        for k in ("focal_length", "plane_point", "plane_normal"):
+            q.keyframe_insert(f'["{k}"]', frame=frame)
+
+
+def film(shots, out, mode="board", lights=None, streak=None, every=2, board=(0.08, 0.36, 0.64, 0.92), lane=0, lanes=1, small=34, samples=(32, 20, 96), noise=0.012, pick_shots=None, blur=0.5, spans=None):
+    """`cut_list` + `render_cuts` in the three passes every film goes through. mode: 'board' (four small frames a shot), 'draft'
+    (every second frame, small, with motion blur), 'motion' (a draft with every frame: judge a camera move only here), 'stills' (one large frame a shot, to judge or show) or 'full'. pick_shots: only these (0 = the first).
+    spans: {shot: (from, to)} in seconds, to render only a part of a shot. Returns the rows."""
+    rows = cut_list(shots, lights, streak)
+    sc, fps = bpy.context.scene, bpy.context.scene.render.fps
+    sc.render.resolution_percentage = {"full": 100, "stills": 70}.get(mode, small)
+    sc.cycles.samples = samples[{"board": 0, "draft": 1, "motion": 1}.get(mode, 2)]
+    for w in sys.argv:  # one run at another size or sample count, without touching the scene file: ... motion x pct50 spp32
+        if w.startswith("pct") and w[3:].isdigit():
+            sc.render.resolution_percentage = int(w[3:])
+        if w.startswith("spp") and w[3:].isdigit():
+            sc.cycles.samples = int(w[3:])
+    sc.cycles.adaptive_threshold = noise
+    sc.render.use_persistent_data = True
+    sc.render.use_motion_blur = mode != "board" and blur > 0
+    sc.render.motion_blur_shutter = blur
+    want, k = [], 0
+    if mode == "stills":
+        board = (0.72,)
+    for i, s in enumerate(shots):
+        n = max(2, round(s["sec"] * fps))
+        if pick_shots is None or i in pick_shots:
+            a, b = (round(q * fps) for q in (spans or {}).get(i, (0, s["sec"])))
+            want += [k + max(1, round(n * q)) for q in board] if mode in ("board", "stills") else [f for f in range(k + 1, k + n + 1, every if mode == "draft" else 1) if a < f - k <= b]
+        k += n
+    print("FILM", mode, render_cuts(rows, out, 1, lane, lanes, set(want)), "of", len(rows), flush=True)
     return rows
 
 
@@ -491,7 +668,7 @@ def coverage(cam, objs, details=((0.4, 0.75), (0.6, 0.3)), start=1, seconds=(1.6
 def audit(cam, objs, start, frames, step=6):
     """What a board would show, in numbers: does the product leave the frame, does the lens pass through anything,
     does it look past the edge of the set (past_set: share of the frame that is bare world; right outdoors only),
-    how much of the frame it spans, how far the picture really moves. Read it before rendering."""
+    how much of the frame it spans, how far the picture really moves, how fast (pace, percent of the frame a second). Read it before rendering."""
     sc = bpy.context.scene
     was = sc.frame_current
     out, boxes = {"cut": [], "through": [], "past_set": []}, []
@@ -522,6 +699,15 @@ def audit(cam, objs, start, frames, step=6):
     a, b = boxes[0], boxes[-1]
     out["span"] = [round(max(q[2] - q[0], q[3] - q[1]), 2) for q in (a, boxes[len(boxes) // 2], b)]
     out["moved"] = round(max(abs(p - q) for p, q in zip(a, b)), 2)
+    # percent of the frame a second, the quickest stretch: people hold 2-9, over 12 reads as rushed; 0 is a locked shot
+    fs = list(range(start, start + frames, step)) + [start + frames - 1]
+    pace = [0.0]
+    for (f0, p), (f1, q) in zip(zip(fs, boxes), zip(fs[1:], boxes[1:])):
+        if f1 > f0:
+            shift = math.hypot((q[0] + q[2] - p[0] - p[2]) / 2, (q[1] + q[3] - p[1] - p[3]) / 2)
+            grow = abs(max(q[2] - q[0], q[3] - q[1]) - max(p[2] - p[0], p[3] - p[1])) / 2
+            pace.append((shift + grow) * 100 * sc.render.fps / (f1 - f0))
+    out["pace"] = round(max(pace), 1)
     c = size_of(objs)[1]
     v = []
     for f in (start, start + frames - 1):

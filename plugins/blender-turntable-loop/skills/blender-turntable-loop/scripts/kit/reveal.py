@@ -8,6 +8,7 @@ furniture. Build the finished still first; every call here animates towards it, 
     reveal.steam((0, 0, .09), r=.03)                           # a hot cup
 """
 import math
+import os
 import random
 
 import bm
@@ -286,4 +287,239 @@ def steam(at, r=0.028, height=0.16, density=1.0, speed=0.10, slow=2.0, lean=(0.0
     m.L.new(m.f("MULTIPLY", body, 1.05 * density / (r + 0.012)), v.inputs["Density"])
     m.L.new(v.outputs[0], m.out.inputs["Volume"])
     ob.visible_shadow = False
+    return ob
+
+
+def shards(objs, n=40, seed=0, inner=None, size=None, weld=0.0003, cache=None):
+    """Break a product (any number of closed parts) into about n pieces with flat broken faces: seeds are strewn through its box and
+    every part is cut half way between neighbours. inner: material of the break, or a function of the part that gives one. Originals
+    are hidden. The pieces keep the part's own space, so grain and weave run on through the breaks. A cushion of many thousand faces takes a
+    minute or two: cache, a .blend path, keeps the pieces for the next run (it is made again when the parts or the settings change)."""
+    rng = random.Random(seed)
+    dg = bpy.context.evaluated_depsgraph_get()
+    key = repr((2, n, seed, size, weld, [(o.name, len(o.evaluated_get(dg).to_mesh().vertices), [round(x, 5) for q in o.matrix_world for x in q]) for o in objs]))
+    looks = {o.name: ([m for m in o.data.materials] or [None]) for o in objs}
+    if cache and os.path.exists(cache):
+        with bpy.data.libraries.load(cache) as (had, got):
+            got.meshes = [m for m in had.meshes if " shard " in m]
+        if got.meshes and got.meshes[0].get("key") == key:
+            by, out = {o.name: o for o in objs}, []
+            for me in got.meshes:
+                o = by[me["part"]]
+                for i, x in enumerate(looks[o.name] + [(inner(o) if callable(inner) else inner) or looks[o.name][0]]):
+                    me.materials[i] = x
+                s = bpy.data.objects.new(me.name, me)
+                bpy.context.scene.collection.objects.link(s)
+                s.matrix_world = o.matrix_world
+                s["home"], s["mid"], s["size"] = tuple(s.location), tuple(me["mid"]), tuple(s.scale)
+                out.append(s)
+            for o in objs:
+                o.hide_render = o.hide_viewport = True
+            return out
+    lo, hi, c, d = bm.bounds(objs)
+    vol = max(d.x * d.y * d.z, 1e-12)
+    cell = size or (vol / n) ** (1 / 3)
+    pts = []
+    for _ in range(n * 40):  # spread out: no two seeds closer than .7 of a cell
+        p = Vector(rng.uniform(lo[i], hi[i]) for i in range(3))
+        if all((p - q).length > 0.7 * cell for q in pts):
+            pts.append(p)
+    out = []
+    for o in objs:
+        src = bmesh.new()
+        src.from_mesh(o.evaluated_get(dg).to_mesh())
+        src.transform(o.matrix_world)
+        bmesh.ops.remove_doubles(src, verts=src.verts, dist=weld)  # close seams, or the pieces are hollow shells
+        rim = [e for e in src.edges if e.is_boundary]
+        if rim:  # a part sewn from open sheets (a cushion): give every sheet a back
+            new = bmesh.ops.holes_fill(src, edges=rim, sides=0)["faces"]
+            bmesh.ops.triangulate(src, faces=new)
+        a = [min(v.co[i] for v in src.verts) for i in range(3)]
+        b = [max(v.co[i] for v in src.verts) for i in range(3)]
+        mats = [m for m in o.data.materials] or [None]
+        core = (inner(o) if callable(inner) else inner) or mats[0]
+        for i, p in enumerate(pts):
+            if any(p[k] < a[k] - 2.2 * cell or p[k] > b[k] + 2.2 * cell for k in range(3)):
+                continue
+            w = src.copy()
+            for q in sorted((q for q in pts if q is not p), key=lambda q: (q - p).length)[:26]:
+                if not w.faces:
+                    break
+                r = bmesh.ops.bisect_plane(w, geom=w.verts[:] + w.edges[:] + w.faces[:], plane_co=(p + q) / 2, plane_no=(q - p).normalized(), clear_outer=True, dist=1e-7)
+                e = [x for x in r["geom_cut"] if isinstance(x, bmesh.types.BMEdge) and x.is_boundary]
+                if e:
+                    for f in bmesh.ops.triangle_fill(w, edges=e, use_beauty=True)["geom"]:
+                        if isinstance(f, bmesh.types.BMFace):
+                            f.material_index, f.smooth = len(mats), False
+            if not w.faces:
+                w.free()
+                continue
+            me = bpy.data.meshes.new(f"{o.name} shard {i}")
+            m = sum((v.co for v in w.verts), Vector()) / len(w.verts)
+            bmesh.ops.recalc_face_normals(w, faces=w.faces)
+            w.transform(o.matrix_world.inverted())
+            w.to_mesh(me)
+            w.free()
+            for x in mats + [core]:
+                me.materials.append(x)
+            s = bpy.data.objects.new(me.name, me)
+            bpy.context.scene.collection.objects.link(s)
+            s.matrix_world = o.matrix_world
+            s["home"], s["mid"], s["size"] = tuple(s.location), tuple(m), tuple(s.scale)
+            me["mid"], me["part"], me["key"] = tuple(m), o.name, key
+            out.append(s)
+        src.free()
+        o.hide_render = o.hide_viewport = True
+    if cache:
+        os.makedirs(os.path.dirname(os.path.abspath(cache)), exist_ok=True)
+        bpy.data.libraries.write(cache, {s.data for s in out})
+    return out
+
+
+def whole(objs):
+    """The product's own parts as the pieces for `align`: legs, rails, slats, a cushion with its piping. For anything that is really put
+    together this beats `shards`: broken furniture reads as wreckage, parts read as craft."""
+    out = []
+    bpy.context.view_layer.update()
+    for o in objs:
+        if o.type not in ("MESH", "CURVE") or o.parent is not None:
+            continue
+        lo, hi, c, d = bm.bounds([o])
+        o["home"], o["mid"], o["size"] = tuple(o.location), tuple(c), tuple(o.scale)
+        out.append(o)
+    return out
+
+
+def align(pieces, eye, near=0.55, far=1.7, seed=0, floor=0.0, order=None):
+    """The trick of the one right angle: every piece slides along its own line of sight to `eye` and is scaled by its distance, so seen from
+    there the product is whole and from anywhere else it is a cloud. Keep the lens at `eye` for a few frames while `gather` closes it
+    for real: nobody sees that, and then the camera may walk on round a solid thing.
+    order: a function piece -> rank (0 stands nearest the eye): an ordered exploded view, layer behind layer, instead of a cloud. Use f/22 or smaller and broad, far lights."""
+    rng = random.Random(seed)
+    eye = Vector(eye)
+    ranks = sorted({order(o) for o in pieces}) if order else []
+    for i, o in enumerate(sorted(pieces, key=lambda o: o.name)):
+        h = Vector(o["mid"])
+        if order:
+            o["eye"], o["k"] = tuple(eye), near * (far / near) ** (ranks.index(order(o)) / max(1, len(ranks) - 1))
+            continue
+        r = max(o.dimensions) / 2
+        for _ in range(60):
+            k = math.exp(rng.uniform(math.log(near), math.log(far)))
+            if (eye + (h - eye) * k).z - r * k > floor:
+                break
+        else:
+            k = 1.0
+        o["eye"], o["k"] = tuple(eye), k
+    gather(pieces, 0)
+    return pieces
+
+
+def gather(pieces, share, frame=None):
+    """Set pieces from `align` (and key them, given a frame): share 0 is the cloud, 1 the solid product."""
+    for o in pieces:
+        k = math.exp(math.log(o["k"]) * (1 - share))
+        eye = Vector(o["eye"])
+        o.location, o.scale = eye + (Vector(o["home"]) - eye) * k, Vector(o["size"]) * k
+        if frame is not None:
+            o.keyframe_insert("location", frame=frame)
+            o.keyframe_insert("scale", frame=frame)
+
+
+def figures(plan, w=0.24, n=30000, z=0.0, seed=0, grain=0.00034, mat=None, rim=0.985, band=0.09, cache=None):
+    """Sand on a square plate that a sound drives: at each note the grains leap and gather along the still lines of the plate (Chladni's
+    figures). plan: {'notes': [(second, m, n, loudness 0-1.5), ...], 'seconds': length, 'clock': f(frame) -> second or None, 'times':
+    every second the film shows}. The grains are worked out once, in order, so cuts and slow motion fit together; a frame
+    handler then moves them. m, n: how many still lines; m > n gives rings and lattices, m < n crosses the plate from corner to corner; keep
+    both even or both odd for a figure that is the same on all four sides. band: how wide the ridges are. cache: an .npz path, so
+    the second run skips the working out. Hide it with `hide_viewport` while `light.meter` runs: the meter casts rays through
+    every grain. Returns the object."""
+    import hashlib
+    import numpy as np
+
+    rng = np.random.default_rng(seed)
+    a, notes, total = w / 2 * rim, plan["notes"], plan["seconds"]
+    step = 1 / 90
+    N = int(total / step) + 2
+    p = rng.uniform(-a, a, (n, 2))
+    jump, phase, size = rng.uniform(0.4, 1.0, n), rng.uniform(0, 6.28, n), rng.uniform(0.6, 1.35, n)
+    lazy = rng.uniform(0.35, 1.0, n)
+    own = rng.normal(size=n) * band  # each grain rests a little off the line, so a ridge has width
+    keep, k = {}, math.pi / w
+    marks = sorted({round(t / step) for t in plan["times"]})
+    marks = set(marks)
+    sign = hashlib.md5(repr((plan["notes"], total, sorted(marks), w, n, z, seed, grain, rim, band)).encode()).hexdigest()
+    if cache and os.path.exists(cache):
+        with np.load(cache) as f:
+            if str(f["sign"]) == sign:
+                keep = dict(zip(f["at"].tolist(), f["co"]))
+    for i in range(0 if keep else N):
+        s = i * step
+        on = [q for q in notes if q[0] <= s]
+        amp = np.zeros(n)
+        if on:
+            t0, m_, n_, loud = on[-1]
+            kick = math.exp(-(s - t0) / 0.11) * loud  # a new note first throws the old figure apart
+            loud = loud * min(1.0, (s - t0) / 0.05)
+            x, y = (p[:, 0] + w / 2) * k, (p[:, 1] + w / 2) * k
+            cm, cn, sm, sn = np.cos(m_ * x), np.cos(n_ * x), np.sin(m_ * x), np.sin(n_ * x)
+            Cm, Cn, Sm, Sn = np.cos(m_ * y), np.cos(n_ * y), np.sin(m_ * y), np.sin(n_ * y)
+            q = 1 if m_ > n_ else -1
+            f = cn * Cm + q * cm * Cn - own
+            gx, gy = -n_ * sn * Cm - q * m_ * sm * Cn, -m_ * cn * Sm - q * n_ * cm * Sn
+            amp = np.minimum(np.abs(f), 1.2) * loud
+            d = -np.sign(f)[:, None] * np.stack([gx, gy], 1) / (np.hypot(gx, gy)[:, None] + 0.4)
+            p = p + (d * 0.125 * (amp ** 0.8 * lazy)[:, None] + rng.normal(size=(n, 2)) * (0.062 * amp + 0.85 * kick * lazy)[:, None]) * step * (w / 0.24)
+            out = np.abs(p) > a
+            p = np.where(out, np.sign(p) * (2 * a - np.abs(p)), p)
+            amp = np.minimum(amp + 1.3 * kick * lazy, 1.6)
+        if i in marks:
+            hop = amp * jump * np.abs(np.sin(s * 31 + phase)) * 0.011 * (w / 0.24)
+            keep[i] = np.concatenate([p, (z + grain * size * 0.8 + hop)[:, None]], 1).astype(np.float32)
+    if cache and not os.path.exists(cache):
+        at_ = sorted(keep)
+        np.savez(cache, sign=sign, at=np.array(at_), co=np.stack([keep[i] for i in at_]))
+    me = bpy.data.meshes.new("Sand")
+    me.vertices.add(n)
+    me.vertices.foreach_set("co", keep[min(keep)].ravel())
+    at = me.attributes.new("size", "FLOAT", "POINT")
+    at.data.foreach_set("value", (grain * size).astype(np.float32))
+    ob = bpy.data.objects.new("Sand", me)
+    bpy.context.scene.collection.objects.link(ob)
+    if mat is None:
+        g = shade.Mat("Grains")
+        mat = g.done(g.bsdf(g.mix(g.random(), shade._c("#cfa767"), shade._c("#f3e2bd")), 0.55))
+    me.materials.append(mat)
+    ng = bpy.data.node_groups.new("Grains", "GeometryNodeTree")
+    ng.interface.new_socket("Geometry", in_out="INPUT", socket_type="NodeSocketGeometry")
+    ng.interface.new_socket("Geometry", in_out="OUTPUT", socket_type="NodeSocketGeometry")
+    gi, go = ng.nodes.new("NodeGroupInput"), ng.nodes.new("NodeGroupOutput")
+    ic, inst, sz, sm_ = ng.nodes.new("GeometryNodeMeshIcoSphere"), ng.nodes.new("GeometryNodeInstanceOnPoints"), ng.nodes.new("GeometryNodeInputNamedAttribute"), ng.nodes.new("GeometryNodeSetMaterial")
+    ic.inputs["Subdivisions"].default_value = 1
+    sz.data_type, sz.inputs["Name"].default_value = "FLOAT", "size"
+    sm_.inputs["Material"].default_value = mat
+    ng.links.new(gi.outputs[0], inst.inputs["Points"])
+    ng.links.new(ic.outputs[0], sm_.inputs[0])
+    ng.links.new(sm_.outputs[0], inst.inputs["Instance"])
+    odd, spin, by = ng.nodes.new("FunctionNodeRandomValue"), ng.nodes.new("FunctionNodeRandomValue"), ng.nodes.new("ShaderNodeVectorMath")
+    odd.data_type = spin.data_type = "FLOAT_VECTOR"      # no two grains alike: flattened, long, turned every way
+    vec = lambda n, k: [q for q in n.inputs if q.name == k and q.type == "VECTOR"][0]
+    vec(odd, "Min").default_value, vec(odd, "Max").default_value = (0.62, 0.72, 0.60), (1.45, 1.15, 1.0)
+    vec(spin, "Min").default_value, vec(spin, "Max").default_value = (0, 0, 0), (6.28, 6.28, 6.28)
+    by.operation = "SCALE"
+    ng.links.new([q for q in odd.outputs if q.type == "VECTOR"][0], by.inputs[0])
+    ng.links.new(sz.outputs[0], by.inputs["Scale"])
+    ng.links.new(by.outputs[0], inst.inputs["Scale"])
+    ng.links.new([q for q in spin.outputs if q.type == "VECTOR"][0], inst.inputs["Rotation"])
+    ng.links.new(inst.outputs[0], go.inputs[0])
+    ob.modifiers.new("Grains", "NODES").node_group = ng
+    order = np.array(sorted(keep))
+    clock = plan["clock"]
+
+    def follow(scene, dg=None):
+        t = clock(scene.frame_current)
+        if t is not None:
+            me.vertices.foreach_set("co", keep[int(order[np.abs(order - t / step).argmin()])].ravel())
+            me.update()
+    bpy.app.handlers.frame_change_pre.append(follow)
     return ob

@@ -66,6 +66,29 @@ def place(objs, loc=(0, 0, 0), turn=0.0, tilt=None, rest=False):
     return objs
 
 
+def keep(path, build, key=""):
+    """Build once, reuse on every later run: `keep("cache/chair.blend", lambda: room.lounge_chair(...), key="oak 3")` returns the same list
+    of objects from the file next time. Worth it when set-up takes over ten seconds. Change key when the settings change."""
+    path = os.path.abspath(path)
+    if os.path.exists(path):
+        with bpy.data.libraries.load(path) as (had, got):
+            got.objects = [n for n in had.objects]
+        out = sorted((o for o in got.objects if "keep" in o), key=lambda o: o["keep"])
+        if out and out[0].get("keep_key", "") == str(key):
+            for o in got.objects:
+                bpy.context.scene.collection.objects.link(o)
+            bpy.context.view_layer.update()
+            return out
+        for o in got.objects:
+            bpy.data.objects.remove(o)
+    out = list(build())
+    for i, o in enumerate(out):
+        o["keep"], o["keep_key"] = i, str(key)
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    bpy.data.libraries.write(path, set(out))
+    return out
+
+
 def model(aid, height, loc=(0, 0, 0), turn=0.0):
     """A CC0 model from the local library as dressing, at its real height in metres. Returns its meshes."""
     man = shade.library("model", aid)
@@ -1225,7 +1248,10 @@ def book(w=0.15, d=0.21, h=0.022, cover="#7d3b2b", seed=0):
     out = [block("Back board", w, d, t, 0.001, 0.0006, c), block("Front board", w, d, t, 0.001, 0.0006, c, z=h - t)]
     pg = shade.Mat("Pages")
     q = pg.noise(pg.coord((2, 2, 5200)), 1.0, 2)
-    pm = pg.done(pg.bsdf(pg.mix(q, (0.50, 0.44, 0.34), (0.80, 0.75, 0.65)), 0.85, pg.bump(q, 0.0003, 0.8)))
+    sig = pg.noise(pg.coord((3, 3, 1150)), 1.0, 3, 0.6)                    # the sewn gatherings: bands you still see when the single sheets have blurred
+    stain = pg.remap(pg.noise(pg.coord(), 45, 3), 0.42, 0.72)
+    tone = pg.mix(pg.f("ADD", pg.f("MULTIPLY", q, 0.45), pg.f("MULTIPLY", pg.remap(sig, 0.32, 0.68), 0.55)), (0.40, 0.33, 0.23), (0.80, 0.74, 0.62))
+    pm = pg.done(pg.bsdf(pg.mix(pg.f("MULTIPLY", stain, 0.35), tone, (0.55, 0.42, 0.26)), 0.85, pg.bump(pg.f("ADD", q, pg.f("MULTIPLY", sig, 2.0)), 0.0005, 0.9)))
     pages = block("Pages", w - 0.007, d - 0.008, h - 2 * t, 0.0005, 0.0003, pm, z=t)
     pages.location.x = 0.0025
     sp = [[(-w / 2 - 0.0035 * math.sin(math.pi * k / 10), y, h * k / 10) for k in range(11)] + [(-w / 2 + 0.002, y, h * k / 10) for k in range(10, -1, -1)] for y in (-d / 2, d / 2)]
@@ -1506,6 +1532,65 @@ def tube(body="#d7cdbd", cap="#f1ede4", brand="NAME", line="hand cream  75 ml", 
     return [bod, cp, seam] + stick(pr, bod, along=(0, 1, 0))
 
 
+def flame_material(ev=None):
+    """A candle's flame as light that only adds: the wick shows through its foot and two flames that touch become one.
+    ev: the exposure the picture is seen at (default: the scene's now); build it after the exposure is set, the
+    strengths are chosen for what the viewer sees. On a round body |N.V| stands for the depth of hot gas behind a pixel:
+    a cream core where it is deep, a thin amber skin, a clear foot with a trace of blue, a tip that dies out."""
+    sc = bpy.context.scene
+    ev = sc.view_settings.exposure if ev is None else ev
+    sc.cycles.transparent_max_bounces = max(32, sc.cycles.transparent_max_bounces)
+    m = shade.Mat("Flame")
+    q = m.n("Attribute", attribute_name="q").outputs["Fac"]
+    w = m.n("LayerWeight")
+    w.inputs[0].default_value = 0.5
+    k = m.f("MAXIMUM", m.f("SUBTRACT", 1.0, w.outputs["Facing"]), 1e-4)
+    lp = m.n("LightPath")  # seen by the lens, in reflections and through glass; the lamp lights the room, so no noise
+    see = m.f("MAXIMUM", m.f("MAXIMUM", lp.outputs["Is Camera Ray"], lp.outputs["Is Glossy Ray"]), lp.outputs["Is Transmission Ray"])
+    see = m.f("MULTIPLY", see, 2.0 ** -ev)
+
+    def mul(*x):
+        return x[0] if len(x) == 1 else m.f("MULTIPLY", x[0], mul(*x[1:]))
+
+    u = m.f("ADD", q, m.f("MULTIPLY", m.f("SUBTRACT", 1.0, k), 0.13))
+    core = mul(7.0, see, m.f("POWER", m.remap(u, 0.14, 0.62), 1.5), m.remap(q, 0.62, 1.0, 1.0, 0.07), m.f("POWER", k, 3.4))
+    skin = mul(1.5, see, m.remap(u, 0.06, 0.44), m.remap(q, 0.70, 1.0, 1.0, 0.4), m.f("POWER", k, 1.25))
+    blue = mul(0.08, see, m.remap(u, 0.04, 0.34, 1.0, 0.0), m.remap(m.f("SUBTRACT", 1.0, k), 0.0, 1.0, 0.3, 1.0), m.f("POWER", k, 0.5), m.remap(q, 0.0, 0.05))
+    out = m.n("BsdfTransparent").outputs[0]
+    for power, col in ((core, (1.0, 0.58, 0.13, 1)), (skin, (1.0, 0.44, 0.03, 1)), (blue, (0.10, 0.26, 1.0, 1))):
+        e = m.n("Emission")
+        e.inputs[0].default_value = col
+        m.set(e.inputs[1], power)
+        x = m.n("AddShader")
+        m.L.new(out, x.inputs[0])
+        m.L.new(e.outputs[0], x.inputs[1])
+        out = x.outputs[0]
+    return m.done(out)
+
+
+def flame(h=0.024, r=0.0027, tip=(0.0, 0.0), foot=(0.0, 0.0), t=0.0, mat=None, ob=None, seed=0.0):
+    """A calm flame, its root at the object's origin: h tall, r its widest half width (about 1 to 4.5), tip and foot pull its
+    ends aside. In a film call it on every frame with ob=the flame and t=seconds: a slow wave climbs it, strongest at the
+    tip. Put the root just under the top of the wick. Two that touch (a match lighting a wick) share one tip."""
+    rows, n = 44, 40
+    q = (np.linspace(0, 1, rows)[:, None]) ** 1.35
+    a = np.linspace(0, 2 * math.pi, n + 1)[:-1][None]
+    R = r * (1 - np.exp(-q / 0.085)) ** 0.75 * np.clip(1 - np.clip((q - 0.32) / 0.68, 0, 1) ** 1.75, 0, 1) ** 0.92
+    R = R * (1 + 0.05 * q * np.sin(7 * q - 10.5 * t + seed)) + 2e-5
+    x = R * np.cos(a) + tip[0] * q ** 2 + foot[0] * (1 - q) ** 2 + 0.09 * r * q ** 1.5 * np.sin(5.2 * q - 7.9 * t + seed)
+    y = R * np.sin(a) + tip[1] * q ** 2 + foot[1] * (1 - q) ** 2 + 0.07 * r * q ** 1.5 * np.sin(4.6 * q - 6.7 * t + seed + 2)
+    P = np.stack([x, y, h * q + 0 * a], -1).reshape(-1, 3)
+    if ob is None:
+        F = [(j * n + i, j * n + (i + 1) % n, (j + 1) * n + (i + 1) % n, (j + 1) * n + i) for j in range(rows - 1) for i in range(n)]
+        ob = mesh("Flame", P.tolist(), F, mat or flame_material())
+        ob.data.attributes.new("q", "FLOAT", "POINT").data.foreach_set("value", np.repeat(q[:, 0], n).astype(np.float32))
+        ob.data.polygons.foreach_set("use_smooth", [True] * len(ob.data.polygons))
+        ob.visible_shadow = False
+    ob.data.vertices.foreach_set("co", P.astype(np.float32).ravel())
+    ob.data.update()
+    return ob
+
+
 def candle(vessel="#7c8a80", brand="NAME", r=0.040, h=0.088, lit=True, wax="#f3dfcd"):
     """A candle in a glazed vessel: a melted pool round a burnt wick, and, lit, a flame with its own light."""
     ves = lathe("Vessel", [(0, 0.0010), (r - 0.006, 0.0008), (r - 0.003, 0.0), (r - 0.0006, 0.0012), (r, 0.005), (r, h - 0.002), (r - 0.0008, h - 0.0004), (r - 0.0020, h), (r - 0.0032, h - 0.0004), (r - 0.0040, h - 0.002), (r - 0.0040, 0.008), (0, 0.007)], shade.ceramic("Vessel", vessel, 0.45, 0.3, 0.0))
@@ -1525,26 +1610,8 @@ def candle(vessel="#7c8a80", brand="NAME", r=0.040, h=0.088, lit=True, wax="#f3d
     if lit:
         fz = z + 0.0050  # the flame wraps the top half of the wick: its foot is below the tip
         H = 0.024
-        prof = [(0.0001, fz)] + [(0.0040 * math.sin(math.pi * q ** 0.62) * (1 - 0.30 * q), fz + H * q) for q in np.linspace(0.02, 0.985, 44)] + [(0.0001, fz + H)]
-        m = shade.Mat("Flame")
-        q = m.remap(m.xyz(m.coord())[2], fz, fz + H, smooth=False)
-        e = m.n("Emission")
-        warm = m.mix(m.remap(q, 0.30, 0.85), (1.0, 0.36, 0.05), (1.0, 0.50, 0.13))
-        m.set(e.inputs[0], m.mix(m.remap(q, 0.12, 0.40), (0.05, 0.16, 1.0), warm))
-        fr = m.n("LayerWeight")
-        fr.inputs[0].default_value = 0.5
-        body = m.f("SUBTRACT", 1.0, fr.outputs["Facing"])
-        hot = m.f("MULTIPLY", m.remap(q, 0.22, 0.58), m.remap(q, 1.0, 0.70, 0.35, 1.0))
-        m.set(e.inputs[1], m.f("ADD", 0.35, m.f("MULTIPLY", hot, 14.0)))
-        x = m.n("MixShader")
-        m.set(x.inputs[0], m.f("MULTIPLY", m.f("POWER", body, 1.4), m.remap(q, 0.05, 0.42, 0.30, 0.95)))
-        m.L.new(m.n("BsdfTransparent").outputs[0], x.inputs[1])
-        m.L.new(e.outputs[0], x.inputs[2])
-        fl = revolve("Flame", prof, m.done(x.outputs[0]), 64, 80)
-        fl.location.x = 0.0020
-        for p in fl.data.vertices:  # it leans a little, as flames do
-            p.co.x += 0.0011 * ((p.co.z - fz) / H) ** 2
-        fl.visible_shadow = False
+        fl = flame(H, 0.0027, tip=(0.0011, 0.0))
+        fl.location = (0.0020, 0, fz)
         out.append(fl)
         lamp = bm.point_light("Candle light", (0, 0, fz + H * 0.6), 0.30, 2000, 0.004)
         out.append(lamp)
@@ -1650,17 +1717,34 @@ def headphones(cloth="#c9c4ba", metal_col=(0.72, 0.70, 0.67), pad="#3a3835"):
         rings = []
         for i in range(N + 1):
             a = math.radians(a0 + (a1 - a0) * i / N)
-            ta = min(1, min(i, N - i) / 6)
+            u_ = min(1, (min(i, N - i) + 0.15) / 7)
+            ta = math.sqrt(1 - (1 - u_) ** 2)  # rounded ends, not cut ones
             r_ = R + off
             c = Vector((r_ * math.cos(a), 0, zc + r_ * 1.08 * math.sin(a)))
             n = Vector((math.cos(a), 0, math.sin(a)))
-            rings.append([tuple(c + n * y * (0.55 + 0.45 * ta) + Vector((0, x * (0.7 + 0.3 * ta), 0))) for x, y in outline(wd, th, th * 0.48, 6)])
+            rings.append([tuple(c + n * y * (0.25 + 0.75 * ta) + Vector((0, x * (0.25 + 0.75 * ta if nm == "Band" else 0.7 + 0.3 * ta), 0))) for x, y in outline(wd, th, th * 0.48, 6)])
         o = mesh(nm, *loft(rings), mt)
         bm.smooth(o, 50)
         out.append(o)
+    thread = shade.soft_touch("Thread", tuple(min(1, 0.10 + 1.8 * q) for q in shade._c(pad)), 0.7)
+    cu = bpy.data.curves.new("Band stitches", "CURVE")
+    cu.dimensions, cu.bevel_depth, cu.bevel_resolution = "3D", 0.00032, 2
+    for face in (-1, 1):
+        for side in (-1, 1):
+            for i in range(66):
+                sp = cu.splines.new("POLY")
+                sp.points.add(2)
+                for k in range(3):
+                    a = math.radians(33 + (114 * (i + 0.62 * k / 2)) / 66)
+                    r_ = R + face * (0.00475 + (0.00012 if k == 1 else -0.00022))
+                    sp.points[k].co = (r_ * math.cos(a), side * 0.0092, zc + r_ * 1.08 * math.sin(a), 1)
+    st_ = bpy.data.objects.new("Band stitches", cu)
+    bpy.context.scene.collection.objects.link(st_)
+    bm.assign(st_, thread)
+    out.append(st_)
     for sx in (-1, 1):
         for nm, prof, mt in (
-            ("Cup", [(0, 0.030), (0.024, 0.0298), (0.0325, 0.0285), (0.0360, 0.0255), (0.0372, 0.020), (0.0372, 0.0125), (0.0360, 0.0112), (0, 0.0112)], cup),
+            ("Cup", [(0, 0.030), (0.0238, 0.0298), (0.0242, 0.0292), (0.0247, 0.0292), (0.0251, 0.0297), (0.0325, 0.0285), (0.0360, 0.0255), (0.0372, 0.020), (0.0372, 0.0125), (0.0360, 0.0112), (0, 0.0112)], cup),
             ("Cushion", [(0.0190, 0.0112), (0.0345, 0.0112), (0.0368, 0.0095), (0.0378, 0.0040), (0.0366, -0.0040), (0.0330, -0.0086), (0.0280, -0.0098), (0.0225, -0.0080), (0.0196, -0.0030), (0.0190, 0.0050)], knit),
             ("Inner", [(0, 0.0040), (0.0200, 0.0040)], shade.weave("Inner cloth", "#1c1b1a"))):
             o = lathe(nm, [(r_ if r_ else 0.0, z) for r_, z in prof], mt, 320 if nm == "Cushion" else 128)
@@ -1673,7 +1757,18 @@ def headphones(cloth="#c9c4ba", metal_col=(0.72, 0.70, 0.67), pad="#3a3835"):
         ring = lathe("Seam ring", [(0.0372, 0.0104), (0.0379, 0.0108), (0.0379, 0.0116), (0.0372, 0.0120)], arm, 128)
         ring.scale, ring.rotation_euler, ring.location = o.scale, o.rotation_euler, o.location
         out.append(ring)
-        out.append(bm.tube("Yoke", [(sx * (R + 0.0062), 0, zc + 0.012), (sx * (R + 0.0110), 0, zc - 0.012), (sx * (R + 0.0200), 0, zc - 0.034), (sx * (R + 0.0245), 0, 0.050)], 0.0024, arm))
+        if sx > 0:  # two keys and a socket in the wall of one cup: the small things that say it is a real one
+            for k, (a0, a1, r_, mt) in enumerate(((-14, -6, 0.00125, arm), (-1, 7, 0.00125, arm), (14, 16, 0.0014, shade.soft_touch("Socket", "#0c0c0d", 0.6)))):
+                key = bm.tube("Key", [(0.0370 * math.cos(math.radians(a)), 0.0370 * math.sin(math.radians(a)), 0.0165) for a in (a0, (a0 + a1) / 2, a1)], r_, mt)
+                key.scale, key.rotation_euler, key.location = o.scale, o.rotation_euler, o.location
+                out.append(key)
+        x = sx * (R + 0.0068)  # a fork that holds the cup by two pins, so it can turn as a real one does
+        fork = [(x, 0.0412 * math.cos(a), 0.0445 + 0.0490 * math.sin(a)) for a in (math.pi * i / 20 for i in range(21))]
+        out.append(bm.tube("Fork", fork, 0.0021, arm))
+        for sy in (-1, 1):
+            out.append(bm.tube("Pin", [(x, sy * 0.0425, 0.0445), (x, sy * 0.0350, 0.0445)], 0.0030, arm))
+        out.append(bm.tube("Slider", [(sx * (R + 0.0060), 0, zc + 0.020), (sx * (R + 0.0066), 0, zc + 0.004), (x, 0, 0.0930)], 0.0032, arm))
+        out.append(bm.tube("Sleeve", [(sx * (R + 0.0061), 0, zc + 0.018), (sx * (R + 0.0065), 0, zc + 0.007)], 0.0046, arm))
     bpy.context.view_layer.update()
     low = min((o.matrix_world @ Vector(c)).z for o in out for c in o.bound_box)
     for o in out:

@@ -14,6 +14,8 @@
 | Blown highlights | Lower power or exposure; AgX; check `bm.check()` clipped share |
 | Wrong scale feel (toy-like) | Real metres; depth of field matched to the scale; lens 70-105 mm for products |
 | Nothing happens | An event (brief.md) |
+| Things move, stop, move, stop; one part at a time; a body that stands while its arm works | [motion](../experts/motion/README.md): built from wants in grey, `move.audit` PASS, before the look |
+| Like acts repeated: same way, same angle, same pause | Another size, way and tempo each time, in runs, with something small between |
 | Robot camera | Ease in and out; fewer keys; arcs, not straight lines through space |
 | A black frame mid-move | The camera passed through geometry: check every hand-off on stills |
 | Banding in dark gradients | Grain bump or 16-bit |
@@ -42,7 +44,7 @@
 ## The loop
 
 1. **Stills after each build layer**, camera locked, numbered, on one contact sheet.
-2. **Board of key frames** before any long render: 35% size, low samples, every cut and every camera hand-off.
+2. **Board of key frames** before any long render: 35% size, low samples, every cut and every camera hand-off. For a film also a small draft clip, and `scripts/dead_ends.py` on it: no shot waits after its action is over.
 3. **A cold critic**: a fresh subagent who did not build it gets the brief, the board and real reference photos
    of the same kind of shot (the user's, or found: a real product photographed in a real place; with none at hand,
    say so to the critic and trust the ranked tells more than the score), and writes per
@@ -55,9 +57,12 @@
    photos got 6.5 to 8.5, never 10. The bar is therefore the real photos' mean in the same set, and the useful
    answer is "photo or render, how sure", with the reason. Show the critic pictures only, never which are yours.
    One critic moves by about a point between sets, so compare inside a set, never across two.
+   **Movement: also judge in pairs.** Give the new and the last version the same sheets, name them A and B by the toss of a coin, keep the key outside the folder the judge gets, and allow "equal". Ask part by part
+   (the act itself, body and feet, looks, the big move, after it, variety) with frame numbers as evidence. A single score hardly moves while a film is weak: four clearly different versions of one clip all got 3.5. The pair says whether
+   the last change helped; the list says what is next. If a mend is not noticed, it is usually too small to see at the size of the film: make it larger, not finer. Then the score against the real thing says how far there is to go.
 4. **The final**: look at every delivered still at its delivery size and at 1:1 on thin details (water, edges,
    text); look at the clip's contact sheet and play the clip; check every cut frame.
-5. **Numbers beside the eyes**: `bm.check(path)` (mean, black share, clipped share), IoU and edge offsets for a
+5. **Numbers beside the eyes**: with a reference from the same camera `proof.tiles` (the worst patch first) and `proof.materials`; built from many pieces `proof.held`; a camera that travels `proof.clear` and `proof.detail`; anything that moves `move.audit`. `bm.check(path)` (mean, black share, clipped share), IoU and edge offsets for a
    matched photo or an AI pass, tone ratios against the reference photo (object to wall, shadow to light).
    "It matches" is written only with the numbers, measured on every edge, never one side.
 6. **Honest verdict**: a shot you see as weak is not shown with its weaknesses listed: fix it first. If a shot

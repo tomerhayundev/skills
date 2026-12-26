@@ -87,5 +87,14 @@ Look at the stitched picture at 1:1 along the seams before handing it over.
 ## Long jobs
 
 - Run them in the background with a log file and a time limit; never through an MCP call.
-- Remote render machine (setup.md): pack textures into the `.blend` or send a folder with relative paths only.
+- Remote render machine (setup.md): `scripts/job.py` packs the scene with what it needs, gives every scene the same command line
+  (`stills 12,60,110 50 96`, `full 1-96`, `build`), writes errors back as a picture, and checks what returns (`job.py unpack`: missing, black
+  and broken frames). A tool that keeps scans in its own store wants their names in the job; `shade.scan` then finds them there.
+- When you may build here but not render: run `build` here, send stills with the word `bracket` (each one also a stop up and a stop down), and set
+  the exposure from what comes back. A guess at light levels is then one trip, not three.
+- Two machines, one film: develop every frame with the same fixed look (`finish.look` on one lit frame, or
+  `{"gain": 1, "balance": (1, 1, 1)}` for a dark film). A look measured per frame makes the brightness jump where the machines meet.
 - Check every frame number in the log against the expected count; a silent crash leaves a short sequence.
+- Look at one frame from the middle of every shot, not only the count. In a script that sets the scene before each frame,
+  write each level from its stored base (`x = base * k`), never `x *= k`: that compounds, and one film burnt to white over
+  75 frames while its test stills, one frame each, looked right.

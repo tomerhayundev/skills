@@ -43,9 +43,7 @@
    wear, rain, ripples, gravel (instance a dozen deformed rock prototypes on a jittered packed grid in two
    layers; random scatter looks like a smooth slab), a turned object from its profile (Screw modifier, 96-256
    steps).
-6. **Text- or image-to-3D generators** (local open models or hosted services the user has): only for a prop no
-   library has, never for the product. Check the model's licence (some exclude regions or cap commercial use).
-   Single-picture generators invent the back: render only the angles the picture supports, and say so.
+6. **Nothing fits**: build it in Blender at real size, or choose another prop that says the same.
 
 ## Making a generated or downloaded model render-ready
 
@@ -61,6 +59,6 @@
 
 ```json
 {"assets": [{"id": "polyhaven:ceramic_vase_02", "licence": "CC0 1.0", "page": "..."}],
- "made_in_3d": ["plinth", "backdrop", "camera move"], "real_footage": [], "ai": ["restyle pass, model X, seed 7"],
+ "made_in_3d": ["plinth", "backdrop", "camera move"], "real_footage": [],
  "renders": [{"path": "hero.png", "seconds": 4.1}], "weakest_part": "the water at frame 80 still reads as glass"}
 ```

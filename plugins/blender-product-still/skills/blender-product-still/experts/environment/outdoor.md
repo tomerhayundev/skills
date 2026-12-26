@@ -3,7 +3,7 @@
 | Set | Call | What sells it |
 | --- | --- | --- |
 | Desert, beach | `sets.ripple_sand(dent=[(x, y, r)])`, `sets.dunes()`, two broken rocks | the sand pushed up round the product |
-| Water | `sets.shallow_water(rings=[(x, y, strength)])` over a pebble bed, wet rocks | rings start at what stands in it; the product's reflection |
+| Water | `sets.shallow_water(rings=[(x, y, strength)])` over a pebble bed, wet rocks | rings start at what stands in it; the product's reflection. In a film the water moves: `kit.waves` |
 | Snow | `z = snow.field(clear=.045)`, product at `z - .008` and leaning 2 degrees, `snow.crumbs`, `snow.dusting(part)`, `snow.firs` | sun 14-18 degrees high from the side and behind, blue in the hollows, crust pushed up at the foot, a few grains on the cap; a warm-coloured product |
 | Night street | `sets.street_night(wet=.9)` | `sets.road` near the lens (stones in real relief, water as a sheet), points of light and never panels |
 | Your own ground | `sets.grid(name, x0, x1, y0, y1, step, height, mat)` with `sets.fbm` | one height function that everything stands on |

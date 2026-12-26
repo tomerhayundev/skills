@@ -18,3 +18,5 @@ product. Each prop must be as good as the product, or out of focus, or out of th
 - **Under the product**: `sets.podium("slab")` is a split slate with crisp ledges; `disc`, `steps` and `arch` are plain
   blocks that need a scanned stone. A lumpy rock used as a plinth was called fake in three blind sets.
 - Contact: sink 0.2-1 mm into cloth and sand, sit exactly on hard surfaces, and look at the shadow line at 1:1.
+- **Look under every prop at 2x** before a picture goes out: a gap of light under a fruit, a book or an egg undoes the whole room. Turned objects:
+  measure the lowest vertex, not the bounding box.

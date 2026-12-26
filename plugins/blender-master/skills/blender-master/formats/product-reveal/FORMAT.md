@@ -12,16 +12,18 @@ Status: full
 ## Fits when
 
 "Launch", "teaser", "reveal it", "unveil": the clip withholds one thing (what it is, its shape, how it is made) and
-then gives it. Not when the product is simply shown from around or looped (turntable and loop), or when the piece
+then gives it. A happy or informative launch need not withhold anything: then show it whole from the first second and film what it does. Not when the product is simply shown from around or looped (turntable and loop), or when the piece
 tells a story over several beats (cinematic film).
 
 ## One idea, one place, one light
 
 Four good shots with different backgrounds, light and time of day read as clips pasted together, not as a film.
 A reveal has **one idea**, said in a sentence, **one place**, and **one light that changes for a reason**; every shot
-belongs to it. **Cuts inside that one place are the default for a launch**: several cameras round the same
+belongs to it. **Cuts inside that one place are a strong way to build a launch**: several cameras round the same
 set, each with its own light event. One continuous take is for a calm ask, and then the light must do something: a
-camera that only backs away is weak. Different sets belong in separate stills or clips. Check: cover the product in the contact sheet; do the frames still look like one film?
+camera that only backs away is weak. Sets that differ for no reason belong in separate clips. **Several places on purpose** (a range or a collection, a journey, a montage, one shape in many looks) is a
+different film: then something else holds it together and has to be decided first, such as the beat, the same framing of every product, one
+colour, or one movement carried over each cut. Check: cover the product in the contact sheet; do the frames still look like one film?
 
 ## Brief
 
@@ -43,8 +45,8 @@ camera that only backs away is weak. Different sets belong in separate stills or
 
 ## Order of work
 
-1. Finish the hero still first: it is the last frame.
-2. Write the idea, then the beats with times; the answer comes by 60% of the shot and is held 1.5-2 s, drifting.
+1. Finish the hero still first: it proves the product, the light and the set, and is often the last frame.
+2. Write the idea, then the beats with times; the answer comes by 60% of the shot and is held 1.5-2 s, drifting, or at the very end when the user asks for that.
 3. Meter at full light, then dim from there with the reveal.
 4. `cam.audit` and `bm.in_frame`, then a board of key frames and the cold critic, then the long render.
 5. `finish.clip` (one look for all frames), encode, contact sheet.

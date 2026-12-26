@@ -44,3 +44,10 @@ boulder, a log, a slab or a hand-sized clearing.
 7. **One event with weight**: something falls, bounces, stops, and the neighbours answer (leaves jump, dust).
    Simulate many drops and pick the best one. A nut only stays in a real hollow.
 8. Thin tubes (stems): choose the side axis least parallel to the stem, or they come out as beads.
+
+## Cover lies where something left it
+
+One scatter with noise reads as a carpet. Ask of every thing on the ground what brought it there, and place it by that: leaves in hollows, against stones and on the side away from the wind; stones rolled and round by the water, sharp under a cut bank;
+two or three lines of drift where high water stood; a worn way that is lower, harder and bare, with crumbs pushed to its edges. Size and material change by zone: wet is about half as light and much smoother than dry.
+Large surfaces (a field, a river, a road) vary at tens of metres too: gusts, damp, wear. Blur a far view until only big spots remain; if none remain, that scale is missing.
+Trees, roots, stacked wood, cables: `proof.held` finds the twig that hangs on nothing. Density and mesh follow the closest the lens ever comes (`proof.detail`): fine round the way, coarse beyond.

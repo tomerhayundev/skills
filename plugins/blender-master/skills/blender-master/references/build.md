@@ -157,7 +157,7 @@ What made a sunlit close-up pass as a photo, after several renders were rejected
 
 - **Steam and smoke** are hard to make convincing quickly: a soft grey column reads as smoke. Leave them out
   unless the brief needs them; if needed, thin curling low-density wisps kept in focus, checked at 1:1 on a still
-  before the clip, or real footage or an AI pass instead.
+  before the clip.
 
 ## Camera
 
