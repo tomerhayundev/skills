@@ -32,8 +32,9 @@ Keep updating a shadow only when something in it moved. Do not `traverse` in the
 Measured in order: first words, first picture, first answer to a touch. The page is useful before the 3D is.
 1. Poster in the HTML, 20 to 80 kB, the same frame as the scene's first one, so the change is not seen.
 2. The scene's script is loaded after the words, and only when its place comes near the screen. three.js alone is about 330 kB compressed with the kit.
-3. Shaders are built under the poster, hidden things too, and the card is waited for (`stage.md`).
-4. Big things come in later, in the order they will be needed.
+3. **Every material with a node graph of its own is a shader of its own**, and building them is most of the wait: a room with one graph for each thing took 45 s to its first picture, and 7 to 9 s after one shared light function, one loop over the lamps and still things baked into few meshes. Share the graph, and let colour and roughness come from the material, a vertex colour or a table.
+4. Shaders are built under the poster, hidden things too, and the card is waited for (`stage.md`).
+5. Big things come in later, in the order they will be needed.
 
 A number for "ready" that ignores a frozen page is a lie. `look.mjs` waits until the poster is gone and then prints the longest pause in the next second and a half; it should stay under 50 ms.
 

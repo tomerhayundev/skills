@@ -20,6 +20,7 @@ Roughness before colour. Two things of the same colour are told apart by how the
 - **Ceramic and glaze**: a lit body under a narrow sharp shine. White on white needs a dark card for its edge. Glaze is thin on edges and thick in hollows.
 - **Glass, drinks, ice, gems**: a subject of their own, `clear.md`. Short: panes and small far pieces are a dark see-through surface with strong reflections at the rim; a clear thing people came to see is traced.
 - **Skin**: a map of zones, not a colour, and the zones are this person's. In light skin red where blood is near (ears, nose, knuckles) and a blue-grey jaw only where a beard is shaved; in dark skin the zones differ more in depth and in shine than in redness, palms and lips are lighter, and the highlights carry the shape. Look at pictures of the person or people meant. Light that goes through: a warm band where light turns to shade, stronger in light skin.
+- **Things that glow (a neon tube, a bulb, a screen)** have a body too. Build the lamp switched off first: glass, holders, dark ends, a wire, strokes that end where real glass ends. Then light it: a pale hot core, colour towards the edge, a small halo. A line that only glows reads as lettering. Switched off it stays there as dull glass, and a screen goes dark.
 - **Cloth**: a soft bright rim (`sheen`), folds that start where it is held.
 - **Leaves**: light through them when the sun is behind; normals pointing out of the crown, not from each leaf.
 - **Wet**: darker, more saturated, much smoother, with puddles in the low places. A height mask decides where.

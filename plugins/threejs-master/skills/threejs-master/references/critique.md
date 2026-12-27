@@ -21,6 +21,8 @@ Score 1 to 10 with one sentence of reason. 5 is "a good demo", 7 is "I would sho
 ## Cold critic
 You have seen it too often. Give a fresh helper only the pictures and the ask, not what you changed or hoped. Better: mix old and new, or yours and a reference, without names (`sheet.mjs --blind`) and ask which is better and why. If your new one loses, it is not new, it is worse, however true to life or well reasoned it is. Say so, find which single thing lost it, keep the rest. Ask it part by part: a new version often wins on the hands and loses on the nose. Then keep the hands and take the old nose back.
 
+**If no helper can be asked**: look at the pictures small, mirrored and in grey, beside photographs of the real thing, answer the questions above in writing, and say in the report that nobody independent has seen it.
+
 A critic is a witness, not a judge: one reading moves by a point or more, and it can mix up what it saw in which picture. Trust what two of them name, or what you can see yourself once it is pointed out.
 
 ## A score alone teaches nothing

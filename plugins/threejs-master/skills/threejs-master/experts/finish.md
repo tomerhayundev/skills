@@ -25,6 +25,7 @@ Multisampling and smoothing over time exclude each other; the first pass must ha
 - Smoothing over time knows how objects and cameras moved, **not how a shader moved the points**. Small sway is fine. If large shapes swim, flap or stretch in a shader, look for ghosts in motion and use multisampling for that scene (`tiers: { high: { traa: false, samples: 4 } }`).
 - Glow threshold at 1 or above, on linear light, so that white walls stay walls.
 - Clamp the picture before glow: one broken pixel grows into a block of light.
+- Where your surfaces draw their own light in the shader, contact shade does next to nothing and costs loading time: `contact: null`, and paint the dark corners in with the light.
 - Raise contact shade by its `scale`, not by an occlusion strength above 1.
 - For a hero product on a phone, turn everything off but the grade and spend the pixels on sharpness.
 - An impact frame (two flat colours for 3 to 5 frames) belongs to drawn styles, goes in through `after`, and is off in calm mode.

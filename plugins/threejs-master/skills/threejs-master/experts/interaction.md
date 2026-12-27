@@ -11,7 +11,7 @@ Something is already alive, and one thing can be done without reading. If people
 - Help quietly where the fun is in the ride or the story: lean away from walls, catch on edges, aim a little for them. Where the skill itself is the fun, or it is a simulator, do not steer for people.
 - Keys let go in another window never report back: clear them on `blur`. A finger can be taken away by the system: handle `pointercancel`.
 - A strip of buttons lets touches through between the buttons (`pointer-events`).
-- Touch targets 44 px or more, away from the thumbs' path and from the notch. Panels go on the side where reading starts (left in English, right in Hebrew and Arabic).
+- Touch targets 44 px or more, away from the thumbs' path and from the notch. Controls never lie over what people came to see: look at the open panel in a picture, at both widths. Many switches fold into one button that opens them; no row may be cut off at the edge of a phone. The thing itself, clicked in the scene, is the best switch. A panel that does open stands on the side where reading starts (left in English, right in Hebrew and Arabic), unless the subject is there.
 
 ## Picking
 A ray against simple stand-in shapes, never against the full mesh. Show what can be touched before it is touched: a cursor, a lift, a line round it. Everything that can be clicked in 3D also exists as a real button or list in HTML.

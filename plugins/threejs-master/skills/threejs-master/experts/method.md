@@ -3,7 +3,7 @@
 ## Study before building
 Take the subject apart into layers and write a line for each: silhouette, true sizes, how it is assembled, surfaces and how they age, how light behaves on it, how it moves and at what speed, what is around it, what it sounds like. Use pictures of the real thing. If the subject is invented, study the real things it is made of.
 
-Then name **the giveaway**: the one thing that makes most computer versions of this subject look fake. Work on that first. Common ones: everything the same size and spacing, edges like knives, shadows that do not touch, light from nowhere, surfaces that are neither new nor used, movement that starts and stops dead, feet that slide, a camera without a body.
+Then name **the giveaway**: the one thing that makes most computer versions of this subject look fake. Work on that first. Common ones: everything the same size and spacing, edges like knives, shadows that do not touch, a shelf of copies (one label on forty bottles), light from nowhere, surfaces that are neither new nor used, movement that starts and stops dead, feet that slide, a camera without a body.
 
 ## Who solved it already
 Do this for every hard part, before the first line of code, and again when a judge names the same fault twice.
