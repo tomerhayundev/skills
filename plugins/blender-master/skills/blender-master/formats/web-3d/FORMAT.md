@@ -25,7 +25,7 @@ clip of the model ("render my STL" is a product still), or depth and mask passes
 - [ai-handoff](../../references/ai-handoff.md), "3D files for other tools": the rules per target and the GLB chain.
 - [assets](../../references/assets.md), "Making a generated or downloaded model render-ready".
 - Calls: `bm.import_model(path, height=)`, `bm.apply_modifiers`, `bm.bake`, `bm.uv_box`, `bm.image_material`,
-  `bm.export_glb`, `bm.qa`, `scripts/check_glb.py`.
+  `bm.export_glb`, `bm.export_fbx`, `bm.solids`, `bm.count`, `bm.back_faces`, `bm.qa`, `scripts/check_glb.py`.
 
 ## Order of work
 
@@ -34,7 +34,8 @@ clip of the model ("render my STL" is a product still), or depth and mask passes
 3. Web and AR: one material per part with image textures on UVs (bake procedural or graded ones), 1024 px JPEG,
    under about 5 MB (3 MB for phones and AR); export a still copy at rest.
 4. Print: watertight and manifold, millimetres (`global_scale=1000` from metres), wall thickness checked.
-5. Check the exported file, not the scene: `check_glb.py -- <file.glb> --height <m>`, and look at its four views.
+5. Game engine: [ai-handoff](../../references/ai-handoff.md), "Into a game engine": a test piece first, fronts outward part by part, simple solids to stop bodies, parts counted before and after.
+6. Check the exported file, not the scene: `check_glb.py -- <file.glb or .fbx> --height <m> --parts <n>`, and look at its four views.
 
 ## Check
 
@@ -49,4 +50,5 @@ clip of the model ("render my STL" is a product still), or depth and mask passes
 | "It looks right in Blender" | Box projection and node grades do not export. Check the file. |
 | "Default export settings" | PNG roughness and normal tripled one file: `tex="JPEG"`. |
 | "Units are probably fine" | CAD exports are often millimetres and Y-up. Measure. |
+| "It opened in the engine, so it is right" | A hundred times too large, mirrored, or hollow gives no error. Read the size there, look from behind, count the parts. |
 | "Draco makes it smaller, always" | On for heavy viewer meshes, off for files going to another tool. |

@@ -7,7 +7,7 @@ summary: >-
 
 # A living subject that acts
 
-Status: draft, being built and tested. Do not publish before a finished film stands behind it.
+Status: early. The way of working and its checks are tested; the finished films behind it are still few, so look harder at every stage.
 
 ## Fits when
 

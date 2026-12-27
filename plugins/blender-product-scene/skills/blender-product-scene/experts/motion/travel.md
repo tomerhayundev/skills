@@ -7,9 +7,10 @@
 3. **What pushes.** Feet, wings, fins, tail: they make the way. Their rhythm follows from speed and size, their place from the ground. Then the **body rides on them**: up, down, forward, and it leans into what is coming.
 4. **What hangs** follows last.
 
-**Start from a worked one, not from this page.** `scripts/examples/four_legs.py` (gallop, braking skid, walk through a turn, trot) and `scripts/examples/two_legs.py` (walks up, turns, feels for the seat, sits; `0` young to `1` old) are whole: way, gait, feet, trunk, legs, what hangs, picture, checks. Copy the nearer one, put in this creature's bones, sizes and way, and keep the order of the steps. They are a frame for the work, not a look: what it does and how it does it come from the footage of this ask.
+**Start from a worked one, not from this page.** `scripts/examples/four_legs.py` (gallop, braking skid, walk through a turn, trot) and `scripts/examples/two_legs.py` (walks up, turns, feels for the seat, sits; `0` young to `1` old), `scripts/examples/person.py` (a whole body from `kit/person.py`, any age and build: sits, gets up, walks off) are whole: way, gait, feet, trunk, legs, what hangs, picture, checks. **A person who only has to get somewhere**, at any pace and any age, is one call: `person.go(c, p, xy)`; you give the way over the ground with its own uneven speed (`move.trace`), it walks, breaks into a run above about 2 m/s, leans into bends, pumps or swings the arms; `look` and `arms` are yours, and so is the reason to go. Copy the nearer one, put in this creature's bones, sizes and way, and keep the order of the steps. They are a frame for the work, not a look: what it does and how it does it come from the footage of this ask.
 
 **Size sets the clock.** Legs swing like pendulums: a step takes about 1.1 s x sqrt(leg length in m) at an easy walk (a person .5 to .6 s, a cat .3 s, a mouse .1 s, an elephant 1 s). Wingbeats a second in level flight, birds: about 2.9 x kg^.375 / (span^.96 x wing area^.33), span in m, area in m2: a heron 2.6, a gull 3.7, a crow 4.7, a pigeon 7, a sparrow 15 (a law, not a measurement: footage of this bird overrules it); a third more at take-off. Giants are slow because they are far away from the ground: a fall over their own leg length takes longer. Speed and scale must agree or a truck becomes a toy.
+Movement studied on one body goes to another by `move.sized(x, fps, leg_was, leg_now)`: lengths with the leg, time with its root; then the feet are put down again by the solver. The same tempo at another size is what makes a giant look like a toy. A giant also needs things of known size beside it (doors, cars, wires), a camera at a person's height, air that pales it with distance, and a ground that answers each step: dust, a shake that arrives late.
 
 ## Legs
 
@@ -41,9 +42,16 @@ Careful feet, slow walks, stairs, turning on the spot: `move.steps(c, path, home
 - **The leg that stands is long.** Height of the hips = what the standing leg allows, nearly stretched: `move.tall(feet, loads, hips, reach, dt)` gives it for any number of legs (people .995 of the bones, pillars .985, legs that always stay bent less); knees that stay bent are the commonest sign of a puppet hung too low. Let the last foot roll off after the body instead of holding the body back.
 - **Arms** swing from the shoulder against the leg of their side, a beat late, elbow a little bent and more so in front, small when slow; hands never stop together at the end of the swing.
 - **Body**: highest when a leg stands straight under it, lowest when both share the weight (people 3 to 5 cm); it sways over the foot that carries (2 to 4 cm); hips and shoulders turn against each other; it lands softly, never with a corner in the curve.
+- **Slow is not brisk played slowly**: with the speed the foot rolls off less (its steepest about 80 degrees at 1.3 m/s, under 50 at .4) and the knee folds less in the air; age does the same. A foot that kicks up behind somebody who has nearly stopped is seen at once.
+- **Who stops goes on living.** The film is not over when the walk is: the weight goes onto one leg and some seconds later onto the other, the free knee softens; between two such shifts it sways a centimetre over feet that do not move, breathes, and the head finds something to look at. Two seconds without that and it is a statue. `person.go` does all this where the speed is nought; for any other body build the same four: shift, sway, breath, glance.
 - **Start and stop**: it falls forward first, then the foot catches it. A stop takes one or two shorter steps, the body goes past its feet and comes back, then a change of weight.
 - **Turning to a place** (a seat, a door, somebody): the last two steps of the way are already shorter, the trailing foot is brought up before anything turns, then two to four small steps on the spot; head first, then chest, then hips, and the feet only when the hips ask for them. Feet further apart than half a leg in a turn read as a lunge.
 - **Sitting down** (one older man on a bench, read frame by frame): look or feel for the seat; the trunk goes forward some 40 degrees **while** the seat goes back and down, so that the weight stays over the feet; hands slide down the thighs or one reaches back and bears weight; the last hand's breadth is a drop; only then the trunk comes up (about .4 s), and a small shift finds the comfortable place. .8 s in all, up to twice that when old. Getting up is its own act: feet drawn in, trunk forward, push, not the film run backwards.
+- **Getting up** has four parts, whoever does it: the feet come back until the ankles are behind the knees; the trunk swings forward **while the seat still carries**, and that swing is what lifts; the seat lets go near the deepest lean, when the centre of mass
+  is over the feet, not before; knees and trunk stretch together, the trunk last; then a moment of balance, a little too far and back, before the first step. Weak or old: further forward, slower, a push of the hands on thighs or arms of the chair, a rock or two before it,
+  a longer pause standing. Hips that travel in a straight line from seat to standing are a lift, not a rise. `person.rise`, `person.sit` give the time and the lean, `person.between` finds the hips' way from the centre of mass, `person.over` the way the weight goes over the feet.
+- **A stick, a crutch, a rail** is a leg: it carries, so it counts as a foot in the balance and in the checks (`audit(planted=...)`). A walking stick is in the hand **opposite** the weak leg and goes forward with that leg; its tip lands beside and a little ahead of that foot, stays put, and the hand rides
+  over it on a circle (the stick never changes its length: from the tip the grip is one length away, towards where the hand wants to be); grip at the height of the hanging wrist, elbow bent some 20 degrees; the shoulder on that side takes the load.
 - **Old, tired, hurt, loaded** are numbers, not a style laid over it: shorter steps (.5 of the leg instead of .7), slower beat, both feet down longer (a third of the time instead of a fifth), feet lifted and rolled less, trunk forward, arms quieter, more and smaller steps in a turn, a hand that looks for support, a wait before anything hard.
 - **Heavy ones on pillars** (elephants, giants, a walking house): legs almost straight, two bones, feet lifted low and set down flat, never two off the ground on one side for long; `gait(..., leg=)` slows the beat by itself. No flight, no bounce: quick is a longer and quicker walk. The weight goes over first, then the free foot leaves; when it stops, the body runs on over its feet and comes back; head and trunk nod with every step, late.
 - Uneven: every step differs a little in length and time. Two feet that land with the same sound, ten times, are a machine.
@@ -60,6 +68,15 @@ A heavy foot costs height: it comes up last, jerked off by arms that are already
 **What a faceless thing acts with**: something that looks (a lamp's shade, a car's front, a jug's spout), something that is a back (arms, a lid, a neck), and its distance from what it wants. Up is awake, back is wary, forward and low is curious, sunk is sad; the looking part gets there first, tilted a little when it wonders.
 Give it something to be after, with a way of its own, before any of its own moves, and let it be late by a tenth or two. It keeps its real joints and its real weight: no part bends that cannot, and what is heavy is lifted by what is thrown up.
 A row of hops loads out of the last landing: `off` of the next is the `low` of the last plus one push. Somebody startled hardly loads at all (`ready=.6`); a heavy or old one loads long and lands on more than its feet.
+
+## Climbing
+
+- **Three hold while one moves**, on a wall, a tree, a ladder, a table leg. What the eye believes is not the reaching hand but what comes before it: the weight goes over to the others, the hip swings to the side of the foot that stays, and only then does the hand let go.
+- **Legs push, arms keep it at the wall.** The body rises while all of them hold, never while a hand is in the air. Near the wall it is light work, far out from it the arms shake.
+- The look goes to the next hold first; the hand comes to it from above or outside, feels, closes, is loaded. Not every hold is good: one slip, one second try, one rest with a long arm (a bent arm tires).
+- The hold answers: a branch gives, dust falls, a cloth stretches. Size sets the clock here too: something tiny goes up in quick dashes with stops, something heavy one limb at a time.
+- `move.climb(c, holds, order, out, size)` gives limbs, body and the load on each. Fast climbers on claws or pads (a squirrel, a gecko, an insect) go by a gait: turn the ground up on its end and use `move.gait`, with two diagonal feet or three of six always on.
+- Check: never fewer than three on, the leaving one unloaded, no hold that slides, the body's middle between the holds.
 
 ## Wings, fins, waves
 
@@ -85,8 +102,43 @@ One long take from sun into shade: `proof.meter` for the exposure, which follows
 ## Check
 
 - `audit(planted=...)`: sliding feet are the first thing anybody sees. `weight=` when it stands or walks slowly.
-- `move.walks(hips, loads, fps, leg)` on the steady part: goes ahead evenly, rises and sinks, weight passes over both feet, steps fit the leg.
+- `move.walks(hips, loads, fps, leg)` on the steady part: goes ahead evenly, rises and sinks, weight passes over both feet, steps fit the leg. `old=0..1` for somebody frail, hurt or heavily loaded: small flat steps and long moments on both feet are the truth there, not a fault.
+- Whatever is used and has no will (a stick, a crutch, a ladder) goes into the audit under `props=`: it may stand and do nothing, it may not slide or jump.
 - **Every frame of two steps from the side**, close, not only a strip of the whole film: bent standing knees, a dip, a late heel are seen there and nowhere else.
 - Way gone in one stride = stride length on the ground, printed.
 - Ghosts of eight frames of one stride: feet draw flat bottoms and arcs, the head draws a soft wave.
 - The rhythm against footage of the same size of creature.
+- **Six numbers before anybody looks**, for whoever walks or runs (a made run nearly always fails one): steps a second for its size and speed; how far the body rises and falls (time in the air squared, times 1.2 m: a tenth of a second allows 1.2 cm, never a bound), and that this height does not wander from step to step;
+  hips and shoulders turning against each other; each joint within its range and bending one way only; the hardest pull on a knee or ankle (a person's under some 40 times gravity, a jump of hundreds is a joint that flips); the hand a little behind the forearm (30 to 60 ms), not cast in one piece with it.
+- **The weight stands on the feet.** A walker is slowest right over the standing foot and quickest between two (.15 to .35 m/s apart), and swings 3 to 5 cm to the side that carries; a runner brakes a little at each landing. A trunk that glides at one speed over stepping feet hangs on a string.
+  `effort.effort` finds where the weight stands, `effort.settle` moves the trunk so that it stands on the feet; `person.go` does both by itself on level ground.
+- **The standing leg is a pole.** The first fault of a made walk is that it walks with bent knees, and no amount of arm swing hides it. Mean of 138 people, level ground, their own pace, every tenth of a stride from heel strike (the foot leaves at .62); thigh against the upright, + ahead: 23 19 8 -4 -14 -20 -13 6 20 22 degrees; knee bend: 8 17 13 5 2 9 33 57 45 13.
+  So: the knee gives once as it takes the weight (17), is nearly straight while the other leg passes, and folds before the toes leave, not after. The foot lands 27 cm ahead of the hip and leaves 38 behind (legs of .87 m). The heel waits, a third of the way up after three fifths of its time, then hurries. The thigh is already on its way forward when the toes leave.
+  The hips' height follows from the standing leg, never the leg from the height. The old and the slow bend the knee a little more and hardly roll the foot. Lay the curves of your walker over these: within the spread between people (6 degrees at the knee) it passes.
+- **A hinge is given by its axis, never by "forward".** A knee told to point ahead flips over when the heel is tucked up behind; told to turn about the line across the hips it cannot.
+
+**How to look at a run**, whoever runs: is there a moment in the air; is the body lowest in mid-stand and not at landing; does the heel come up behind to the seat and the thigh swing through after it; does the foot come down under the body and not far in front (a foot far ahead is a brake); does each arm go with the leg of the other side. In the air the foot belongs to the leg: move thigh and knee, and let the foot follow; a foot led along an arc makes a puppet's run.
+
+## Turning on the spot
+
+- **A quick one** (somebody shouts): eyes and head at once, the chest a tenth of a second later, the hips after it; the body winds up from the top. The foot on the side it turns to unloads and is put down turned; the other one swivels on its ball, heel up, then steps round after it. Half a turn takes .6 to .8 s and two or three footfalls.
+- **A slow one** begins at the feet: small steps, each a third of a right angle, the head already where it wants to go.
+- The weight goes first over the foot that stays, then through the middle to the new one: a body that turns about its own middle line with both feet flat is a figure on a cake.
+- A planted foot may turn on its ball by some 40 degrees, never flat on its whole sole; more than that is another step. With `person.feet` give each fall its heading; the check is `person.planted` handed to the audit.
+- What hangs from it (arms, bag, skirt, hair) starts late and swings past the end. Arms that are led by the chest are **meant** to come last: ask `move.big_act` only of throws, blows and jumps.
+
+## Many together
+
+First **one** of them, right in its own movement; a flock of wrong birds is only more wrong. Then:
+
+- **Nobody gives the order.** One notices, then its neighbours, then theirs. Heads come up well before anything runs or flies; the nearest and the most nervous go first, a few go late, one or two not at all. All in the same frame is a switch; all within a quarter second nearly so.
+- Each one follows about seven neighbours, not the whole: keep apart, go the same way, stay near. Out of that come the stretching, the splitting round an obstacle and the closing behind it.
+- **They differ in what a viewer sees at once**: size, phase of step or wing, pace, where they look. Phase is the first giveaway: two that beat in step next to each other read as copies.
+- They leave the ground free for each other: a gap opens before the one that runs, and closes behind it later.
+- On the ground a group spreads by need (food, shade, company): clumps and holes, never an even scatter.
+- `group.alarm()` says who notices and goes when, `group.together()` gives their ways, `group.crowded()` finds two inside each other and starts that are too even. The body of each is then set along its way, with its own `phase`. In the picture, only the nearest five or so need the full rig; the rest may share a few baked cycles, shifted.
+- **Birds are ready made**: `birds.Flock(places, goes, seconds, fps, kind=, away=)` feeds, walks, looks up, bursts up and wheels (sparrow, pigeon, crow, gull, goose, or your own five measures), `.shapes(i, eye)` draws it, `.check()` complains. Worked example with a runner as the cause: `examples/flock.py`.
+- **A burst upward is legs first**: a small bird is half a metre up a quarter second after its feet leave, at 45 to 70 degrees, body upright, tail spread. Only after about a second does it lie flat and look for its neighbours. A flock that lifts as one slanting sheet has skipped that second.
+- **Startled means soon**: from the first to the last in about a second when the cause runs in among them, two or three when it walks. Turn `near`, `copies` and `slow` until that is so, and see that no group sits calmly beside the noise.
+- **Something has to happen after the burst.** They wheel, some settle again, the one who caused it slows down and looks up: two seconds of empty sky and a figure that holds its pose is the commonest end of such a film.
+- Keep the lens low and near one of them: a flock seen from outside is a pattern, a flock that comes past the lens is an event.

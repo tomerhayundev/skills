@@ -13,7 +13,7 @@ Status: full
 
 The room or the furniture is what the picture is about. Not when a small product stands in a room and the product is
 what is sold (product in a place). These sets are built for what the lens sees: not a floor plan, an architectural
-drawing or a whole building. A walk through one or two rooms can be built when everything on the path is; say what a larger one would take.
+drawing or a whole building (a hut, a stall or a house front seen from outside: [outdoor](../../experts/environment/outdoor.md)). A walk through one or two rooms can be built when everything on the path is; say what a larger one would take.
 
 ## Brief
 

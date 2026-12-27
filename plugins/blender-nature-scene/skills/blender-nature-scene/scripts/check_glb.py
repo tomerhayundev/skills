@@ -1,11 +1,12 @@
-"""Check a GLB the way a web viewer will meet it: read it into an empty Blender, measure it, render four views.
+"""Check a GLB (or FBX) the way a web viewer or a game engine will meet it: read it into an empty Blender, measure it, render four views.
 
-blender -b --factory-startup --python-exit-code 1 --python check_glb.py -- <file.glb> [<out folder>] [--height 0.07]
+blender -b --factory-startup --python-exit-code 1 --python check_glb.py -- <file.glb> [<out folder>] [--height 0.07] [--parts 214]
 
 Prints one line CHECK_GLB {...}: file size, size in metres, triangles, materials, every texture with its pixel size
 and format, where the origin sits (a viewer spins the model round it: it belongs at the base centre), the bm.qa()
 result, and problems. Writes <name>_check.png, four views on one sheet, to look at before delivering.
---height checks the real size against the expected height in metres (5% tolerance).
+--height checks the real size against the expected height in metres (5% tolerance). --parts: the number of loose parts that was sent (`bm.count(objs)["parts"]`).
+Also writes <name>_back.png when the back of any face can be seen: an engine draws nothing there. Shapes named UCX_... or ...-convcolonly are counted as solids and left out of the rest.
 """
 import json
 import math
@@ -26,14 +27,24 @@ height = None
 if "--height" in argv:
     height = float(argv[argv.index("--height") + 1])
     argv = argv[:argv.index("--height")] + argv[argv.index("--height") + 2:]
+sent = None
+if "--parts" in argv:
+    sent = int(argv[argv.index("--parts") + 1])
+    argv = argv[:argv.index("--parts")] + argv[argv.index("--parts") + 2:]
 out = os.path.abspath(argv[1]) if len(argv) > 1 else os.path.dirname(path)
 os.makedirs(out, exist_ok=True)
 
 bm.reset(size=(640, 640))
 before = set(bpy.data.objects)
-bpy.ops.import_scene.gltf(filepath=path)
+if path.lower().endswith(".fbx"):
+    (bpy.ops.wm.fbx_import if hasattr(bpy.types, "WM_OT_fbx_import") else bpy.ops.import_scene.fbx)(filepath=path)
+else:
+    bpy.ops.import_scene.gltf(filepath=path)
 objs = [o for o in bpy.data.objects if o not in before]
-meshes = [o for o in objs if o.type == "MESH"]
+solid = [o for o in objs if o.type == "MESH" and (o.name.startswith("UCX_") or "-convcol" in o.name or "-colonly" in o.name)]
+meshes = [o for o in objs if o.type == "MESH" and o not in solid]
+for o in solid:
+    o.hide_render = True
 problems = []
 if not meshes:
     print("CHECK_GLB " + json.dumps({"file": path, "problems": ["no mesh in the file"]}))
@@ -71,6 +82,9 @@ if report["mb"] > 5:
                     "max_tex=1024 (bm.export_glb)")
 q = bm.qa(meshes, floor_z=lo.z, round_trip=True)
 report["tris"] = q["stats"]["tris"]
+report["parts"], report["solids"] = bm.count(meshes)["parts"], len(solid)
+if sent is not None and report["parts"] != sent:
+    problems.append(f"{report['parts']} loose parts arrived, {sent} were sent")
 report["qa"] = {"errors": q["errors"], "warnings": q["warnings"]}
 problems += q["errors"]
 
@@ -83,14 +97,18 @@ s = max(size)
 bm.area_light("key", (c.x - 2 * s, c.y - 2 * s, hi.z + 2 * s), target=c, size=2 * s, power=150 * s * s)
 cam = bm.camera(lens=50)
 bpy.context.scene.camera = cam
-tiles = []
+tiles, back = [], (0, None)
 for i, ang in enumerate((-35, 55, 145, 235)):
     a = math.radians(ang)
     d = (math.sin(a), -math.cos(a), 0.55)
     bm.frame(cam, meshes, margin=1.2, direction=d)
-    p = os.path.join(out, f"_view{i}.png")
+    p = os.path.join(out, f"_view{os.getpid()}_{i}.png")
     bm.render_still(p)
     tiles.append(p)
+    b = os.path.join(out, f"_back{os.getpid()}_{i}.png")
+    share = bm.back_faces(b)
+    if share > back[0]:
+        back = (share, b)
 
 import numpy as np  # noqa: E402
 
@@ -111,6 +129,14 @@ im.filepath_raw = sheet_path
 im.file_format = "PNG"
 im.save()
 report["sheet"] = sheet_path
+report["back_faces"] = back[0]
+keep = os.path.join(out, os.path.splitext(os.path.basename(path))[0] + "_back.png")
+if back[0] > .002:
+    os.replace(back[1], keep)
+    problems.append(f"the back of faces shows on {back[0] * 100:.1f}% of the model from one side (red in {os.path.basename(keep)}): a hole in an engine")
+for i in range(4):
+    if os.path.exists(os.path.join(out, f"_back{os.getpid()}_{i}.png")):
+        os.remove(os.path.join(out, f"_back{os.getpid()}_{i}.png"))
 report["problems"] = problems
 report["pass"] = not problems
 print("CHECK_GLB " + json.dumps(report))

@@ -316,6 +316,7 @@ class Look:
                     zb[q], tb[q] = z_[m][k], t_[m][k]
                     w = zb < dep - 1e-9
                     img[w], dep[w] = tb[w], zb[w]
+        s.depth = dep.reshape(H, W)                                                    # metres in front of the lens: blaze.over() puts fire and smoke between things with it
         im = Image.fromarray((np.clip(img, 0, 1).reshape(H, W) ** .9 * 255).astype(np.uint8))
         if marks or text:
             im = im.convert("RGB")
@@ -391,6 +392,44 @@ def film(draw, n, folder, out, fps=24, secs=50, fresh=False):
     return frames
 
 
+def limb_seen(look, a, b, eye=None, aim=None):
+    """A limb as the picture shows it, frame by frame: (degrees below level, length in pixels, how far its end goes a frame). a, b: (frames, 3), shoulder and hand. Two takes that differ little in space can differ much here: lay the rows beside each other."""
+    a, b = np.asarray(a, float), np.asarray(b, float)
+    out = []
+    for i in range(len(a)):
+        if eye is not None:
+            look.eye = np.asarray(eye[i], float)
+        if aim is not None:
+            look.aim = np.asarray(aim[i], float)
+        x, y, _ = look.project(np.stack([a[i], b[i]]))
+        out.append((x[1] - x[0], y[1] - y[0], x[1], y[1]))
+    o = np.array(out)
+    return np.degrees(np.arctan2(o[:, 1], o[:, 0])), np.hypot(o[:, 0], o[:, 1]), np.r_[0, np.linalg.norm(np.diff(o[:, 2:], axis=0), axis=1)]
+
+
+def at_lens(look, limbs, fps, least=.5, most=.12, eye=None, say=True):
+    """Which limb points at the lens, and for how long. limbs: {name: (start, end)}, each (frames, 3), shoulder and hand or hip and foot, for the frames of ONE act. The picture shows only a share of a limb that points at the camera, and an act done
+    along the line of sight is a pause to the viewer. least: the share of its length that must be seen, most: seconds it may be under that. eye: (frames, 3) if the camera moves."""
+    ok = True
+    for k, (a, b) in limbs.items():
+        a, b = np.asarray(a, float), np.asarray(b, float)
+        e = np.broadcast_to(np.asarray(look.eye if eye is None else eye, float), a.shape)
+        d, v = b - a, .5 * (a + b) - e
+        seen = np.linalg.norm(np.cross(d, v), axis=1) / np.maximum(np.linalg.norm(d, axis=1) * np.linalg.norm(v, axis=1), 1e-9)
+        run = best = end = 0
+        for i, s in enumerate(seen):
+            run = run + 1 if s < least else 0
+            if run > best:
+                best, end = run, i
+        bad = best / fps > most
+        ok &= not bad
+        if say:
+            print(f"  {k:16s} least seen {100 * seen.min():3.0f} % of its length" + (f", {'MEND ' if bad else ''}under {100 * least:.0f} % for {best / fps:.2f} s, frames {end - best + 1} to {end}" if best else ""))
+    if say:
+        print("grey.at_lens:", "PASS" if ok else "FAIL")
+    return ok
+
+
 def framed(look, places, fps, must=(), edge=.03, eye=None, aim=None, lens=None, say=True):
     """What the picture loses: who leaves the frame, and when. places: {name: (frames, 3) or (frames, k, 3)}, a few points on the outside of each part (both ends of a limb, the rim of a shade), and the
     thing that is looked at. must: names that have to be in the picture whenever they matter; the others are only told. eye, aim: (frames, 3) if the camera moves, lens: (frames,) if it zooms. edge: how near the border is too near.
@@ -451,6 +490,67 @@ def outline(frames, fps, empty=None, alike=.94, long=1.2, crop=None, say=True):
     if say:
         print("grey.outline:", "PASS" if not out else "LOOK, one outline in frames " + ", ".join(f"{a} to {b} ({(b - a) / fps:.1f} s)" for a, b in out))
     return out
+
+
+def _sheet(rows, out, names, wide):
+    from PIL import Image, ImageDraw
+    w, h = rows[0][0].size
+    k = wide / w
+    im = Image.new("RGB", (wide * max(map(len, rows)), int(h * k) * len(rows)), (255, 255, 255))
+    d = ImageDraw.Draw(im)
+    for j, row in enumerate(rows):
+        for i, q in enumerate(row):
+            im.paste(q.convert("RGB").resize((wide, int(h * k)), Image.LANCZOS), (i * wide, j * int(h * k)))
+        d.text((5, j * int(h * k) + 4), str(names[j]), fill=(200, 40, 20))
+    im.save(out, quality=90)
+    return out
+
+
+def _from(aim, far, angle, high):
+    a, e = np.radians(angle), np.radians(high)
+    return np.asarray(aim, float) + far * np.array([np.sin(a) * np.cos(e), -np.cos(a) * np.cos(e), np.sin(e)])
+
+
+def turned(poses, out=None, every=30, high=8., lens=70, size=(300, 300), wide=150, ground=None):
+    """The body from all round, one row for each pose: {"rest": [shapes], "deepest crouch": [shapes], ...}. Give it the HARD poses, not only the resting one: a coat that cuts a raised thigh, an eye that shows as a sliver, a limb gone flat are seen from one side
+    only, and front, side and three-quarter miss them. every: degrees between two pictures (30 to look over, 10 when something small is in doubt). out: a picture to write. Returns the rows of pictures."""
+    rows = []
+    for shapes in poses.values():
+        P = join(*shapes)[0]
+        aim = (P.min(0) + P.max(0)) / 2
+        far = np.linalg.norm(P - aim, axis=1).max() * 2.15 * lens / 36
+        look = Look(_from(aim, far, 0, high), aim, lens, size, ground, shadows=False)
+        row = []
+        for a in np.arange(0, 360, every):
+            look.eye = _from(aim, far, a, high)
+            row.append(look(shapes))
+        rows.append(row)
+    if out:
+        _sheet(rows, out, list(poses), wide)
+    return rows
+
+
+def apart(parts, covers, out=None, angles=(0, 45, 90, 180), high=8., lens=70, size=(300, 300), wide=220):
+    """What the finished picture hides: {name: shape}, covers = names of what lies over something else (hair, clothes, a lid, a housing, a label). Rows: all of it; all without the covers; then each cover alone. A part nobody has seen bare counts as unchecked:
+    holes, gaps and loose pieces sit under covers and come out when something moves. All rows share one camera. Returns {row: pictures}."""
+    miss = [c for c in covers if c not in parts]
+    if miss:
+        raise ValueError(f"apart: no part called {miss}; there are {list(parts)}")
+    P = join(*parts.values())[0]
+    aim = (P.min(0) + P.max(0)) / 2
+    far = np.linalg.norm(P - aim, axis=1).max() * 2.15 * lens / 36
+    look = Look(_from(aim, far, 0, high), aim, lens, size, shadows=False)
+    sets = {"all": list(parts), "covers off": [k for k in parts if k not in covers], **{f"only {c}": [c] for c in covers}}
+    rows = {}
+    for name, keep in sets.items():
+        rows[name] = []
+        for a in angles if keep else ():
+            look.eye = _from(aim, far, a, high)
+            rows[name].append(look([parts[k] for k in keep]))
+    if out:
+        full = {k: r for k, r in rows.items() if r}
+        _sheet(list(full.values()), out, list(full), wide)
+    return rows
 
 
 def ghosts(frames, out, picks):

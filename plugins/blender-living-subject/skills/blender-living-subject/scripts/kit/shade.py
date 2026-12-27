@@ -191,6 +191,22 @@ def gloss(name, base="#101114", rough=0.045, peel=0.35, dust=0.0):
     return m.done(m.bsdf(col, r, wave, Coat_Weight=0.4, Coat_Roughness=0.02))
 
 
+def hairlines(m, way="round"):
+    """World direction of fine lines on a surface, for a shader's Tangent. way: 'round' (turned on a lathe, round Z), 'X', 'Y', 'Z' (drawn along that axis).
+    Real grooves throw the light ACROSS themselves: a turned lid shows a ray through its middle, a plate brushed sideways a streak from top to bottom. So Anisotropic Rotation is .25 with it (0 for a dial whose rays run out from the middle).
+    Not Blender's own Tangent node: that one asks the shape before its modifiers, and a turned shape (Screw) gets a dark wedge on one side."""
+    c = m.n("CombineXYZ")
+    if way == "round":
+        x, y = m.xyz(m.coord())[:2]
+        m.set(c.inputs[0], m.f("MULTIPLY", y, -1.0))
+        m.set(c.inputs[1], x)
+    else:
+        m.set(c.inputs["XYZ".index(way)], 1.0)
+    t = m.n("VectorTransform", vector_type="VECTOR", convert_from="OBJECT", convert_to="WORLD")
+    m.L.new(c.outputs[0], t.inputs[0])
+    return t.outputs[0]
+
+
 def metal(name, base=(0.80, 0.80, 0.81), rough=0.24, brushed=None, spun=False, tooth=0.0):
     """Metal. brushed='X'|'Y'|'Z': hairlines along that axis. spun=True: circular hairlines round Z (caps, dials,
     knobs). tooth (0-1): bead-blasted and anodised. Colours: aluminium (.80,.80,.81), steel (.56,.55,.53),
@@ -215,10 +231,7 @@ def metal(name, base=(0.80, 0.80, 0.81), rough=0.24, brushed=None, spun=False, t
         r = m.f("ADD", m.f("ADD", rough - 0.06, m.f("MULTIPLY", line, 0.16)), m.f("MULTIPLY", marks, 0.05))
         nrm = m.bump(line, 0.000006, 0.55)
         col = m.mix(line, _mul(b, 0.90), _mul(b, 1.04))
-        tan = m.n("Tangent", direction_type="RADIAL", axis="Z" if spun or not brushed else brushed)
-        k = {"Anisotropic": 0.65, "Tangent": tan.outputs[0]}
-        if spun or brushed != "Z":
-            k["Anisotropic Rotation"] = 0.0
+        k = {"Anisotropic": 0.65, "Tangent": hairlines(m, "round" if spun else brushed), "Anisotropic Rotation": 0.25}
     else:
         r = m.f("ADD", rough - 0.03, m.f("MULTIPLY", marks, 0.09))
         nrm = m.bump(m.noise(v, 6500, 2), 0.00003, tooth) if tooth else None
@@ -264,6 +277,13 @@ def glass(name, tint=(1, 1, 1), density=0.0, ior=1.5, rough=0.0, smears=0.02, sh
 def liquid(name, tint="#d98a2b", density=60.0, ior=1.36):
     """Perfume, whisky, tea, juice. The body must overlap the glass wall by a hair (0.2 mm), never leave a gap."""
     return glass(name, _c(tint), density, ior, 0.0, 0.0)
+
+
+def depth_colour(at, colour):
+    """Tint and density for `liquid` or `glass` from what is known: this linear colour is what is left of white light after `at` metres. Then a thin film is pale and a deep pool dark, by itself. depth_colour(.01, (.80, .38, .04)) for amber honey, `liquid(name, *depth_colour(...), ior=1.49)`."""
+    a = [-math.log(min(max(q, 1e-4), .9999)) / at for q in colour]
+    d = max(a) * 1.0001
+    return tuple(1 - q / d for q in a), d
 
 
 def cork(name, base="#b98b58"):
@@ -503,11 +523,19 @@ def wood(name, base="#a87b4f", dark=0.42, along="X", rough=0.46, coat=0.0, heart
     return m.done(m.bsdf(col, r, m.bump(h, 0.00022, 0.8), Specular_IOR_Level=0.38, Coat_Weight=coat, Coat_Roughness=0.12))
 
 
-def weave(name, base="#cfc4b2", threads=900, rough=0.95, slub=0.5, sheen=0.25):
+def weave(name, base="#cfc4b2", threads=900, rough=0.95, slub=0.5, sheen=0.25, rest=None):
     """Linen, cotton or canvas on UVs in metres (kit.sets.cloth makes them): over-and-under threads, slubs, fuzz.
-    threads per metre: fine cotton 2500, linen 1200-1600, canvas 700."""
+    threads per metre: fine cotton 2500, linen 1200-1600, canvas 700, denim 1100. rest: for clothes on a body (kit.wear, skinned.Body): name of the attribute with the places at rest ("rest"), used instead of UVs."""
     m, b = Mat(name), _c(base)
-    uv = m.n("UVMap").outputs[0]
+    if rest:
+        q, uv_ = m.n("Attribute"), m.n("CombineXYZ")
+        q.attribute_name = rest
+        x_ = m.xyz(q.outputs["Vector"])
+        m.set(uv_.inputs[0], m.f("ADD", m.f("MULTIPLY", x_[0], 0.6), m.f("MULTIPLY", x_[1], 0.8)))
+        m.set(uv_.inputs[1], x_[2])
+        uv = uv_.outputs[0]
+    else:
+        uv = m.n("UVMap").outputs[0]
     warp = m.n("VectorMath", operation="ADD")
     jit = m.n("VectorMath", operation="SCALE")
     nn = m.n("TexNoise")
@@ -585,6 +613,28 @@ def leather(name, base="#5b3a26", rough=0.46, grain=1.0, creases=None):
         col = m.mix(m.f("MULTIPLY", fold, 0.5), col, _mul(b, 0.45))
     r = m.f("SUBTRACT", rough + 0.16, m.f("MULTIPLY", cell, 0.16))
     return m.done(m.bsdf(col, r, m.bump(h, 0.00022, 0.75), Specular_IOR_Level=0.45))
+
+
+def skin(name, tone="#c08a6c", rough=0.46, tint=None, rest="rest", pores=1.0, through=0.12):
+    """Bare human skin from about a metre away and further: three faint hues in patches of different size, light that goes in a little, sheen that differs by region, a net of fine creases. Nearer than that: experts/character/skin.md.
+    tone: the skin in even daylight ("#e0b496" pale, "#c08a6c" middle, "#8a5a3f" brown, "#4e3225" dark). tint: a colour attribute that is laid over it (1 = leave as it is; redder at ears, nose, knuckles, elbows, knees). rest: the attribute with the places at rest."""
+    m, b = Mat(name), _c(tone)
+    q = m.n("Attribute")
+    q.attribute_name = rest
+    v = q.outputs["Vector"]
+    warm = m.mix(m.remap(m.noise(v, 9, 3), 0.35, 0.65), (*(np.array(b[:3]) * (1.07, 0.95, 0.90)), 1.0), (*(np.array(b[:3]) * (0.95, 1.02, 1.05)), 1.0))
+    col = m.mix(m.remap(m.noise(v, 42, 4), 0.42, 0.72), warm, (*(np.array(b[:3]) * (0.86, 0.76, 0.72)), 1.0))
+    if tint:
+        a, x = m.n("Attribute"), m.n("Mix", data_type="RGBA", blend_type="MULTIPLY")
+        a.attribute_name = tint
+        x.inputs["Factor"].default_value = 1
+        m.L.new(col, x.inputs[6])
+        m.L.new(a.outputs["Color"], x.inputs[7])
+        col = x.outputs[2]
+    h = m.f("ADD", m.noise(v, 900, 2), m.f("MULTIPLY", m.noise(v, 260, 3), 0.8))
+    sheen = m.f("ADD", rough - 0.09, m.f("MULTIPLY", m.noise(v, 14, 3), 0.18))
+    s = m.bsdf(col, sheen, m.bump(h, 0.00007 * pores, 0.6), Subsurface_Weight=through, Subsurface_Scale=0.0035, Specular_IOR_Level=0.42)
+    return m.done(s)
 
 
 def hide(name, base="#746a60", size=0.05, deep=0.006, dust=0.5, dust_tone="#96806a", wet=0.0, rough=0.72, tint=None, rest=None, squash=(0.6, 0.6, 1.8), dark=0.3):

@@ -13,7 +13,7 @@ What makes any product look made and not modelled:
 - **Glass** has a thick base (9-12 mm), walls of 3-5 mm, and liquid that stops below the shoulder. A dip tube bends
   gently to a back corner and is made of glass close to the liquid's index (1.375), or it draws a crack across the name.
 - **Woven and knitted** covers need a stitch you can count at the final size, and a sheen.
-- **Metal** has a direction: brushed along, or spun round.
+- **Metal** has a direction: brushed along, or spun round (`shade.metal(brushed='X')`, `spun=True`). It throws light across its lines: a spun lid or shade shows a ray through its middle that turns as you walk round it, a brushed plate a streak across the brushing. A dark wedge that stays on one side is a fault of the shape, not of the light.
 - **Cold**: `props.drops(body, 2600)` gives many small, few large, kept apart, with tracks where some ran. On a printed
   can keep the print's metallic value near .14: at .35 the pale parts mirrored the set and the can read as glass.
 - **One body** for cast, thrown and moulded things: `props.fuse([body, handle])`.

@@ -258,6 +258,19 @@ def flap(hinge, lies, opens, width, deg, rows=8, dt=1 / 24, late=.10, soft=.25, 
     return out
 
 
+def traced(rim, top, low, rows=13):
+    """The numbers flap() wants, from an outline traced off a side photo: an ear, a fin, a leaf. rim: [(out from the hinge, height), ...] along the free edge, from the upper end of the hinge round to its lower end;
+    top, low: the hinge's own ends. Returns heights on the hinge, width, slant, each (rows,). The two end rows are short, so that the sheet leaves its hinge in a round and not with a cut corner: four straight sides are what makes an ear a paddle."""
+    P = np.array([(0., top)] + [tuple(p) for p in rim] + [(0., low)], float)
+    s = np.r_[0, np.cumsum(np.linalg.norm(np.diff(P, axis=0), axis=1))]
+    P = pchip(s, P)(np.linspace(0, s[-1], 400))
+    s = np.r_[0, np.cumsum(np.linalg.norm(np.diff(P, axis=0), axis=1))]
+    q = np.linspace(.06, .94, rows) * s[-1]
+    rim = np.stack([np.interp(q, s, P[:, k]) for k in (0, 1)], 1)
+    h = top + (low - top) * np.linspace(0, 1, rows)
+    return h, rim[:, 0], rim[:, 1] - h
+
+
 def pchip(x, y):
     """A smooth curve through points that never overshoots them (Fritsch-Carlson). y: (n,) or (n, k). Blender ships numpy but not scipy, so it is here."""
     x, y = np.asarray(x, float), np.asarray(y, float)

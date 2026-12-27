@@ -39,6 +39,16 @@ def run(cmd):
         sys.exit("ffmpeg failed:\n" + p.stderr[-2000:])
 
 
+def proof(exe, path, frames):
+    """Opens the finished film from end to end before anybody gets it. A file can exist, have the right length in its header and still not play: two runs that wrote the same name, a full disk, a run that was stopped."""
+    p = subprocess.run([exe, "-v", "error", "-stats", "-i", path, "-map", "0:v:0", "-f", "null", "-"], capture_output=True, text=True)
+    n = [int(q) for q in re.findall(r"frame=\s*(\d+)", p.stderr)]
+    bad = re.sub(r"frame=.*", "", p.stderr).strip()
+    if p.returncode or bad or not n or abs(n[-1] - frames) > 1:
+        os.remove(path)
+        sys.exit(f"the film does not play ({n[-1] if n else 0} of {frames} frames, {bad[:300]}): not written")
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("frames")
@@ -59,6 +69,19 @@ def main():
     files = sorted(glob.glob(os.path.join(a.frames, "*.png")), key=natural)
     if not files:
         sys.exit(f"no PNG frames in {a.frames}")
+    if a.out or not a.sheet_only:                                                        # two sets in one folder (old stills beside a new clip) make a film with strange frames in it
+        kinds = {}
+        wide = any(re.match(r"\D*0\d+\.png$", os.path.basename(f)) for f in files)          # written with zeros in front: then every name has the same number of digits
+        for f in files:
+            q = re.match(r"(.*?)(\d+)\.png$", os.path.basename(f))
+            if q:
+                kinds.setdefault((q.group(1), len(q.group(2)) if wide else 0), []).append(os.path.basename(f))
+        if len(kinds) > 1 and max(len(q) for q in kinds.values()) >= 24:
+            sys.exit("two sets of frames in one folder: " + "; ".join(f"{q[0]} ... {q[-1]} ({len(q)})" for q in kinds.values()) + ". Give the clip a folder of its own")
+        num = sorted(int(re.findall(r"\d+", os.path.basename(f))[-1]) for f in files if re.search(r"\d", os.path.basename(f)))
+        gone = [i for i in range(num[0], num[-1]) if i not in set(num)] if len(num) >= 24 and num[-1] - num[0] < 1.5 * len(num) else []
+        if gone:
+            print(f"LOOK: {len(gone)} frames are missing between {num[0]} and {num[-1]}: {gone[:12]}")
     m = re.match(r"(.*?)(\d+)\.png$", os.path.basename(files[0]))
     seq = m and all(os.path.basename(f) == f"{m.group(1)}{int(m.group(2)) + i:0{len(m.group(2))}d}.png"
                     for i, f in enumerate(files))
@@ -106,8 +129,10 @@ def main():
             cmd += ["-filter_complex", ";".join(chain), "-map", "0:v", "-map", "[mix]", "-c:a", "aac", "-b:a", "192k"]
         cmd += ["-c:v", "libx264", "-profile:v", "high", "-crf", str(a.crf), "-vf", vf,
                 "-g", str(gop), "-bf", "2", "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709",
-                "-color_range", "tv", "-movflags", "+faststart", out]
+                "-color_range", "tv", "-movflags", "+faststart", side := f"{os.path.splitext(out)[0]}.{os.getpid()}.part.mp4"]
         run(cmd)
+        proof(exe, side, len(files))
+        os.replace(side, out)
         print("video", os.path.abspath(out), f"{len(files)} frames at {a.fps} fps = {len(files) / a.fps:.2f} s")
 
     sheet = a.sheet or os.path.join(os.path.dirname(os.path.abspath(out)), "sheet.png")

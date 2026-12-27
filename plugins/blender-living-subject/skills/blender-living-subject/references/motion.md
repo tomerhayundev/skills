@@ -15,6 +15,8 @@ Anything that acts by itself, is thrown, falls or hangs: [experts/motion](../exp
   pivot sweeping 25 degrees across the grain). Parent a light to its pivot with `bm.parent(light, pivot)`: setting
   `.parent` by hand moved the light inside the product in a test. Booleans: apply them (`bm.apply_modifiers`)
   before anything moves, or the cutter stays put while the object turns and the holes slide across it.
+- Every loop goes through `python ${CLAUDE_SKILL_DIR}/scripts/loop_seam.py <clip or folder>` before it is delivered: it finds a jump, a doubled frame, a change of
+  speed and a bounce at the seam, which are easy to miss when you watch the clip once.
 - A product-page loop needs an event beyond the turn: an item set into it at the start and lifted out at the end,
   the light crossing the grain, a lid opening and closing. A turn alone scored 6.5/10 with a shop owner's eye.
 

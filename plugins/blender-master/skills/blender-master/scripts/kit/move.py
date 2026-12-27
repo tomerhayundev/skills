@@ -317,6 +317,28 @@ def drag(c, x, f=2.5, z=.25, much=1.):
     return much * (spring(x, c.dt, f, z) - x)
 
 
+STEP = 1 / 240                                                                    # seconds: what hangs is always reckoned at this step, whatever the film's
+
+
+def _even(c, root, rest):
+    """The same root and rest at the fixed step, and the way back to the film's own moments. Hanging things pull back a little each step, so another step would be another rope: slow motion, or 60 instead of 24 a second, would change how it swings."""
+    root = np.asarray(root, float)
+    n, T = len(root), np.arange(int(np.ceil((len(root) - 1) * c.dt / STEP - 1e-6)) + 1) * STEP
+    x = np.clip(T / c.dt, 0, n - 1)
+    i = np.minimum(x.astype(int), max(n - 2, 0))
+    u = (x - i).reshape((-1,) + (1,) * (root.ndim - 1))
+    at = lambda k: root[np.clip(i + k, 0, n - 1)]
+    a, b, d0, d1 = at(0), at(1), .5 * (at(1) - at(-1)), .5 * (at(2) - at(0))                        # a smooth way between the moments, or every film frame would be a knock
+    fine = a + u * d0 + u * u * (3 * (b - a) - 2 * d0 - d1) + u ** 3 * (2 * (a - b) + d0 + d1)
+    r = rest
+    if callable(rest):
+        r = lambda k: (1 - (x[k] - i[k])) * np.asarray(rest(int(i[k])), float) + (x[k] - i[k]) * np.asarray(rest(int(min(i[k] + 1, n - 1))), float)
+    y = np.clip(np.arange(n) * c.dt / STEP, 0, len(T) - 1)
+    j = np.minimum(y.astype(int), max(len(T) - 2, 0))
+    back = lambda o: o[j] + (y - j).reshape((-1,) + (1,) * (o.ndim - 1)) * (o[np.minimum(j + 1, len(T) - 1)] - o[j])
+    return type("Fixed", (), dict(dt=STEP, t=T))(), fine, r, back
+
+
 def _one(c, root, lengths, rest, g, stiff, air, solids, loose, bend):
     root, L = np.asarray(root, float), np.asarray(lengths, float)
     r = rest if callable(rest) else (lambda i: rest)
@@ -376,6 +398,64 @@ def wind(t, mean, to=(1., 0, 0), places=((0., 0, 0),), gusty=.5, seed=0, wander=
     return v[..., None] * (np.cos(w)[..., None] * d + np.sin(w)[..., None] * side + z[..., None] * np.array((0, 0, 1.)))
 
 
+def tether(c, a, b, long, kg=(75., 8.), strong=.8, arm=4., ground=0., n=24, g=9.81, loose=.55, seed=0):
+    """Two bodies on one rope: a dog and its walker, a boat and its post, a kite, a goat, a tug of war, a tow. Neither knows about the other until the rope goes tight; then the pull arrives in both, on the same frame, and that is the event of the film.
+    a, b: (n, 3) where the holding hand and the other end (collar, bow, hook) WANT to be for every c.t. long: the rope. kg: the two bodies. strong: how hard b can pull, in shares of its own weight (dog .8, child .4, boat 0). arm: kilos that give way first at a's end (4 an arm, 1000 a post).
+    Returns a, b (where they really are), rope (n, points, 3): it sags, lies on the ground, whips straight; pull (n, 3): the force on a in shares of a's weight, for person.go(tug={side: pull}); tight: 1 where it carries.
+    Order: both paths alone -> tether -> b's body moves by (T.b - b), its feet are set again for that path -> a's hand is T.a, a's trunk answers through tug. Never bend the paths by hand to 'match' the rope."""
+    from types import SimpleNamespace
+    a, b = np.asarray(a, float), np.asarray(b, float)
+    T, dt = len(a), c.dt
+    xa, va, xb, vb = (np.zeros(3) for _ in range(4))
+    A, B, F = np.zeros((T, 3)), np.zeros((T, 3)), np.zeros((T, 3))
+    va0, vb0 = np.gradient(a, dt, axis=0), np.gradient(b, dt, axis=0)
+    K = 2600. * min(arm, kg[1]) * .5
+    wa, m = 2 * np.pi * 1.7, 4
+    h = dt / m
+    for i in range(T):
+        pull = np.zeros(3)
+        for _ in range(m):
+            d = b[i] + xb - a[i] - xa
+            l = np.linalg.norm(d) + 1e-9
+            u = d / l
+            over = l - long
+            f = max(0., K * over + .12 * np.sqrt(K * min(arm, kg[1])) * 2 * ((vb0[i] + vb - va0[i] - va) @ u)) if over > 0 else 0.
+            back = -(2 * np.pi * 1.3) ** 2 * xb * kg[1]                                  # what b does to get where it wants, no harder than it can
+            q = np.linalg.norm(back)
+            back = back * min(1., strong * kg[1] * g / max(q, 1e-9)) if strong else 0 * back
+            va = va + h * (f * u / arm - wa * wa * xa - 2 * .55 * wa * va)
+            vb = vb + h * (-f * u / kg[1] + back / kg[1] - (1.2 if strong else .3) * 2 * vb)
+            xa, xb = xa + h * va, xb + h * vb
+            pull += f * u / m
+        A[i], B[i], F[i] = a[i] + xa, b[i] + xb, pull / (kg[0] * g)
+    s_ = np.linspace(0, 1, n)[:, None]                                                   # the rope itself: points that fall, keep their distance and are carried by both ends
+    d0 = np.linalg.norm(B[0] - A[0])
+    sag = np.sqrt(max(long ** 2 - d0 ** 2, 0)) * .55
+    X = A[0] + (B[0] - A[0]) * s_ - np.array([0, 0, 1.]) * sag * 4 * s_ * (1 - s_)
+    X[:, 2] = np.maximum(X[:, 2], ground)
+    V, L, R = np.zeros_like(X), long / (n - 1), np.zeros((T, n, 3))
+    for i in range(-int(2. / dt), T):                                                    # it hung there before the film began
+        j = max(i, 0)
+        old = X
+        V = V * (1 - (loose if i >= 0 else 7.) * dt) - np.array([0, 0, g]) * dt
+        low = X[:, 2] < ground + .004
+        V[low, :2] *= 1 - min(1., 9 * dt)
+        X = X + V * dt
+        for _ in range(16):
+            X[0], X[-1] = A[j], B[j]
+            for o in (0, 1):
+                e = X[o + 1::2] - X[o:-1:2][:len(X[o + 1::2])]
+                k = np.linalg.norm(e, axis=1, keepdims=True) + 1e-9
+                e = e * (.5 * np.maximum(k - L, 0) / k)
+                X[o:-1:2][:len(e)] += e
+                X[o + 1::2] -= e
+            X[:, 2] = np.maximum(X[:, 2], ground + .003)
+        X[0], X[-1] = A[j], B[j]
+        V = (X - old) / dt
+        R[j] = X
+    return SimpleNamespace(a=A, b=B, rope=R, pull=F, tight=np.linalg.norm(F, axis=1) > 1e-4)
+
+
 def chain(c, root, lengths, rest, g=9.81, stiff=.06, air=1.5, solids=(), loose=1., bend=.93):
     """A tail, a rope, a cable, a plait, a lamp on its cord: links hanging from a point that moves. root: (n, 3), one row for every c.t. lengths: of the links.
     rest: (links, 3) directions it would take by itself, or a function i -> those directions when the thing it grows from turns. g in your units per second squared
@@ -383,6 +463,9 @@ def chain(c, root, lengths, rest, g=9.81, stiff=.06, air=1.5, solids=(), loose=1
     bend: how straight two links stay (.93 about 45 degrees at most between them, .99 = a rod, 0 = a chain that folds).
     solids: functions p -> p that push points out of things (act.capsule, act.floor). Returns (n, links + 1, 3).
     **Many at once** (a mane, a fringe, a row of flags): root (n, m, 3), lengths (links,) or (m, links), rest (links, 3) or (m, links, 3); returns (n, m, links + 1, 3) in little more time than one."""
+    if abs(c.dt / STEP - 1) > 1e-6:
+        e, root, rest, back = _even(c, root, rest)
+        return back(chain(e, root, lengths, rest, g, stiff, air, solids, loose, bend))
     if np.ndim(root) == 2:
         return _one(c, root, lengths, rest, g, stiff, air, solids, loose, bend)            # by itself it is three times as quick
     root, L = np.asarray(root, float), np.asarray(lengths, float)
@@ -733,41 +816,50 @@ def gait(c, path, homes, stride, phase, down=.6, lift=.12, ground=lambda x, y: 0
     return F, load, P
 
 
-def soles(c, F, load, way, size, stand=25., peel=65., hang=25., reach=3., off=.5, heel=True):
+def soles(c, F, load, way, size, stand=25., peel=65., hang=25., reach=3., off=.5, heel=True, late=1.3):
     """The last short piece of a leg, between the ankle (or wrist) and the ground: a foot, a paw, a hoof with its pastern. Without it a leg ends in a stick.
     F, load: one foot, (n, 3) and (n,), from gait() or steps(); it is the place of the ball of the foot, the part that leaves last. way: heading in radians, (n,) or a number. size: length from the ball to the ankle.
+    peel and hang may be (n,): a slow or an old walker peels less, step by step.
     Angles in degrees between that piece and the ground, seen from the ball backwards. stand: while it carries (a person 25: the heel is down, the ankle a hand's breadth up; a dog's front paw 55, its hind one 40, a horse's pastern 50). peel: as it leaves,
     the ankle rises over the ball during the last share 'off' of the stand (people .5: the heel leaves as soon as the hip has passed over it; too late and the body has to dip for the leg behind; a gallop .5). hang: added in the air just after leaving, when it folds and trails (a dog's front paw 80 at a gallop). reach: just before it lands.
     heel=True (people, bears): it lands on the heel with the ball still up, and the ball comes down after it; False (dogs, cats, horses, a runner on his toes): ball first, reach 25 to 35.
+    late: how long the heel waits before it hurries: 1.3, a walking person 2.2 (a third of the way up after three fifths of the time).
     Returns the ankle's place (n, 3), where the leg above has to end; the ball's place (n, 3), lifted while only the heel is down; the angle (n,). Nothing slides: it turns about the ball, and about the heel while that is all that stands."""
     from .act import pchip
     F, on = np.asarray(F, float), np.asarray(load) > .5
     n, a = len(F), np.full(len(F), float(stand))
+    Pe, Ha = np.broadcast_to(np.asarray(peel, float), (n,)), np.broadcast_to(np.asarray(hang, float), (n,))   # each step takes them at the moment it leaves
     ss = lambda x: np.clip(x, 0, 1) ** 2 * (3 - 2 * np.clip(x, 0, 1))
     runs = _runs(on)
     usual = np.median([e - b for b, e in runs]) if runs else 1
     for j, (b, e) in enumerate(runs):
         m = e - b
+        peel = Pe[min(e, n - 1)]
         if e < n:                                                                      # it leaves: the ankle comes up over the ball
             k = np.arange(b, e)
-            a[b:e] = stand + (peel - stand) * ss((k - (e - off * max(m, .5 * usual))) / max(off * max(m, .5 * usual), 1)) ** 1.3
+            a[b:e] = stand + (peel - stand) * ss((k - (e - off * max(m, .5 * usual))) / max(off * max(m, .5 * usual), 1)) ** late
         if b > 0:                                                                      # it lands: from the reach to the stand, within a tenth of a second, no more than a quarter of the stand
             q = max(int(min(.1 / c.dt, .25 * usual)), 1)
             w = 1 - ss(np.arange(min(q, m)) / q)
             a[b:b + len(w)] += (reach - stand) * w
     for (b0, e0), (b1, e1) in zip(runs, runs[1:]):
         u = (np.arange(b1 - e0) + .5) / max(b1 - e0, 1)
+        peel, hang = Pe[e0], Ha[e0]
         a[e0:b1] = np.interp(u, [0, 1], [peel, reach]) if b1 - e0 < 4 else pchip((0, .3, .72, 1), (peel, peel + hang, .5 * (stand + reach) + .25 * hang, reach))(u)
     if runs and runs[-1][1] < n:
         e0 = runs[-1][1]
+        peel, hang = Pe[e0], Ha[e0]
         a[e0:] = peel + (stand + .4 * hang - peel) * ss(np.arange(n - e0) * c.dt / .3)
     if runs and runs[0][0] > 0:
+        peel, hang = Pe[0], Ha[0]
         b1 = runs[0][0]                                                                # the film opens in the middle of a swing
         gap = max([y[0] - x[1] for x, y in zip(runs, runs[1:])] or [usual])
         a[:b1] = pchip((0, .3, .72, 1), (peel, peel + hang, .5 * (stand + reach) + .25 * hang, reach))(np.clip(1 - (b1 - np.arange(b1)) / gap, 0, 1))
     h, r = np.broadcast_to(np.asarray(way, float), (n,)), np.radians(a)
     back = np.stack([-np.cos(h), -np.sin(h), 0 * h], 1)
     ball = F + np.array([0, 0, 1.]) * (size * np.maximum(np.sin(np.radians(stand)) - np.sin(r), 0) * (1. if heel else 0.))[:, None]
+    if heel:                                                                           # while the ball comes down it turns about the heel: the heel stays, the ball goes round it
+        ball = ball + size * back * np.minimum(np.cos(np.radians(stand)) - np.cos(np.minimum(r, np.radians(stand))), 0)[:, None]
     return ball + size * (back * np.cos(r)[:, None] + np.array([0, 0, 1.]) * np.sin(r)[:, None]), ball, a
 
 
@@ -1081,6 +1173,80 @@ def roll(c, xyz, radius):
 
 # ------------------------------------------------------------------------------------------------ what gives it away
 
+def heard(ends, fps, eye=None, unit=1., least=.35, full=9., files=None):
+    """Every blow you can see, as cues for `encode.py --cues`: the frame, and how loud from how hard. ends: {name: (frames, 3)} the places that touch (soles, a ball, a cup, a claw). A blow is where the speed changes by more than `least` metres a second within two frames,
+    much faster than the thing changed it before and after (a hand that only turns round is silent). full: the change of speed that is as loud as it gets (9: a ball dropped from a metre and a half; a footstep about 2); half of it is a quarter as loud. eye: (3,) or (frames, 3), where one listens: far off is weaker, and later by 340 m a second (at 50 m the axe falls silent, then sounds).
+    unit: metres in one of your units. files: {name: "step.wav"}. Returns [{"file", "frame", "gain", "lead", "name"}], in order. Give a row of equal blows two or three different sounds: the same one twice is heard at once."""
+    out = []
+    for name, x in ends.items():
+        x = np.asarray(x, float) * unit
+        v = np.gradient(x, 1 / fps, axis=0) if len(x) < 4 else np.diff(x, axis=0) * fps
+        jump = np.linalg.norm(v[1:] - v[:-1], axis=1)                                      # between frame i and i + 1 against i + 1 and i + 2: it happens at i + 1
+        two = np.maximum(jump, np.r_[jump[1:] + jump[:-1], jump[-1:]] * .7)
+        wide = max(2, int(round(.12 * fps)))
+        last = -99
+        for i in np.argsort(-two):
+            around_ = np.r_[jump[max(0, i - wide):max(0, i - 1)], jump[i + 3:i + 3 + wide]]
+            usual = np.median(around_) if len(around_) else 0.
+            if two[i] < least:
+                break
+            if two[i] < 3. * usual + .5 * least or any(abs(i + 1 - q["at"]) < .07 * fps for q in out if q["name"] == name):
+                continue
+            far = 0. if eye is None else np.linalg.norm(x[i + 1] - np.asarray(eye, float).reshape(-1, 3)[min(i + 1, np.asarray(eye).reshape(-1, 3).shape[0] - 1)] * unit)
+            out.append({"file": (files or {}).get(name, f"{name}.wav"), "frame": int(round(i + 1 + far / 340. * fps)), "gain": round(float(min(two[i] / full, 1.) ** 2 / max(far / 3., 1.)), 3), "lead": 0, "name": name, "at": int(i + 1)})
+    return sorted(out, key=lambda q: q["frame"])
+
+
+def sized(xyz, fps, was, now):
+    """Movement studied on a body of one size, given to another: lengths go with the leg (or the arm, the wing: was, now, in the same unit), time with its square root. A cat's walk stretched to a tiger at the cat's own tempo looks like a toy; at sqrt(4) = twice as slow it has weight.
+    xyz: (frames, ..., 3) from the ground up. Returns it at the same fps, with other length. Then let `whole` or the leg solver put the feet down again: never carry angles over to a body with other proportions and leave it at that."""
+    x, k = np.asarray(xyz, float), float(now) / float(was)
+    n = max(2, int(round((len(x) - 1) * k ** .5)) + 1)
+    s = np.linspace(0, len(x) - 1, n)
+    i = np.minimum(s.astype(int), len(x) - 2)
+    t = (s - i).reshape(-1, *[1] * (x.ndim - 1))
+    a, b = x[np.maximum(i - 1, 0)], x[np.minimum(i + 2, len(x) - 1)]                      # a curve through the frames, or every old frame shows as a corner
+    p, q = x[i], x[i + 1]
+    return k * (p + .5 * t * (q - a + t * (2 * a - 5 * p + 4 * q - b + t * (3 * (p - q) + b - a))))
+
+
+def climb(c, holds, order, out=(0, -1, 0), size=.7, hang=.3, feet=(), rest=.35, seed=0):
+    """A body that climbs: a wall, a tree, a rope ladder, a table leg. holds: {limb: [places it holds, one after the other]} (3,), z up. order: whose turn it is, one name a move, each taking its next hold. out: away from the wall. size: length of an arm in metres: a tiny climber is quicker, a giant slower. feet: which limbs are feet (they carry two thirds).
+    The law: three hold while one moves. BEFORE a limb lets go the weight goes over to the others (that shift is what is seen as effort); the limb leaves the wall, comes from above or outside, feels, takes; only then do the legs push the body up. A body that rises while a hand is in the air is being pulled by a string.
+    hang: how far the body's middle stands off the wall. Returns {limb: (frames, 3)}, body (frames, 3), load {limb: (frames,)} (share of the weight: press fingers, bend the hold and tighten the arm by it), moves [(name, lets go, takes hold)] in seconds. Then the limb solver, `whole` for the trunk, and the head: it looks at the next hold a third of a second before the hand goes."""
+    g, k = np.random.default_rng(seed), np.sqrt(size / .7)
+    names, away, t = list(holds), np.asarray(out, float) / np.linalg.norm(out), c.t
+    ease = lambda a, b: (lambda q: q * q * q * (q * (6 * q - 15) + 10))(np.clip((t - a) / max(b - a, 1e-9), 0, 1))
+    at = {n: np.repeat(np.asarray(holds[n][0], float)[None], len(t), 0) for n in names}
+    part = {n: np.full(len(t), (2. if n in feet else 1.)) for n in names}
+    now, moves, clock = {n: 0 for n in names}, [], .3 * k
+    mean = lambda: np.mean([np.asarray(holds[n][now[n]], float) for n in names], 0)
+    high = np.full(len(t), mean()[2])
+    for n in order:
+        a, b = (np.asarray(holds[n][now[n] + q], float) for q in (0, 1))
+        far = np.linalg.norm(b - a)
+        shift, reach = .45 * k * g.uniform(.8, 1.25), k * (.25 + .35 * np.sqrt(far / size)) * g.uniform(.85, 1.2)
+        go, there = clock + shift, clock + shift + reach
+        part[n] = part[n] * (1 - ease(clock, go) + ease(there, there + .4 * k))
+        q = ease(go, there)
+        lift = np.sin(np.pi * q)[:, None]
+        at[n] = at[n] + q[:, None] * (b - a) + lift * (away * .16 * far + np.array([0, 0, .10 * far * (b[2] >= a[2])]))
+        before = mean()[2]
+        now[n] += 1
+        push = .45 * k * g.uniform(.85, 1.2)
+        high = high + ease(there + .1 * k, there + .1 * k + push) * (mean()[2] - before)
+        moves.append((n, float(go), float(there)))
+        clock = there + .1 * k + push + rest * k * g.uniform(.0, 1.)                       # uneven: now and then it hangs and looks
+    if clock > t[-1]:
+        print(f"move.climb: these {len(order)} moves take {clock:.1f} s, the clock has {t[-1]:.1f}")
+    whole_ = sum(part.values())
+    load = {n: part[n] / whole_ for n in names}
+    body = sum(load[n][:, None] * at[n] for n in names)
+    body[:, 2] = high
+    body = body + away * hang * size
+    return {n: c.frames(at[n]) for n in names}, c.frames(body), {n: c.frames(load[n]) for n in names}, moves
+
+
 def _speed(x, fps):
     x = np.asarray(x, float)
     if x.ndim == 3 and x.shape[1:] == (3, 3):
@@ -1136,7 +1302,7 @@ def stir(parts, fps, least=None, say=True):
     return out
 
 
-def audit(parts, fps, cuts=(), alive=True, middle=(), angles={}, planted={}, weight=None, passive=(), holds=(), slip=None, speeds=None, still=0., say=True, first=0, grips={}, hits=(), slides={}):
+def audit(parts, fps, cuts=(), alive=True, middle=(), angles={}, planted={}, weight=None, passive=(), holds=(), slip=None, speeds=None, still=None, say=True, first=0, grips={}, hits=(), slides={}, props=()):
     """parts: {name: (frames, 3) positions or (frames, 3, 3) turns}, one row a frame, every part that a viewer can see move.
     alive: a being, or a machine that behaves like one. middle: names of the parts everything hangs on (hips, chest, the car's body).
     angles: {joint: dict(deg=series, easy=(low, high), most=(low, high), free=series of True where nothing pushes on it)}. 'easy' is where the joint lies when it rests.
@@ -1146,8 +1312,10 @@ def audit(parts, fps, cuts=(), alive=True, middle=(), angles={}, planted={}, wei
     slip: how far a planted foot may move in one frame, in your units (default: a hundredth of its usual step). Give the feet as they are DRAWN, after the reach was solved, not as they were wanted.
     slides: {foot: [(first, last)]} frames in which a loaded foot is MEANT to slide (a brake, ice, a ski): told, not failed.
     passive: names of what only hangs or swings: a pendulum may repeat itself.
+    props: names of things that are used and have no will: a stick, a crutch, a ladder, a tool put down. While they stand they do nothing, and that is right; jumps and sliding are still asked of them.
     speeds: what beside() answered. This audit finds what is dead or broken; only the real speeds show what is too quick or too busy, so without them it says so.
     still: how much of the time the real one stood still in your study (0 to 1, the 'still' of pace() on its trunk). A heron that stalks: .9. The measured animal overrules the limits written here. For one stretch only, audit that stretch by itself: a film of several acts (walks, sits, listens) is audited act by act, each with its own 'still', and then once more as a whole with still=.9, which leaves only what is broken: jumps, joints, sliding feet, the same move again.
+    Left out, calm is only listed under LOOK: go and count the real one in the same state. Never cure it by adding small moves to a calm subject; one film did, and its animal looked ill.
     planted: {foot: (positions (n, 3), load (n,))}. weight: (centre of mass (n, 3), (supports (n, how many, 3), load (n, how many))): per frame first, not per support.
     first: the film's number of your first row, when you audit one stretch by itself: every frame it names is then a frame of the film.
     cuts: frames where a new shot starts: between two shots a jump is allowed. Returns a dict; 'fail' holds what must be mended, 'look' what must be looked at."""
@@ -1159,8 +1327,10 @@ def audit(parts, fps, cuts=(), alive=True, middle=(), angles={}, planted={}, wei
     ok = np.ones(n, bool)
     for q in cuts:
         ok[max(q - 1, 0):q] = False
+    guess, still = still is None, still or 0.
     fail, look, num = [], [], {}
-    if set(planted) - set(parts):
+    calmly = look if guess else fail                                             # how still is too still only the real one can say: without its number calm is told, never failed
+    if {q for q in set(planted) - set(parts) if not str(q).startswith(("heel", "ball"))}:
         look.append((f"planted {sorted(set(planted) - set(parts))}: no part has that name. Give a foot one name in both, or its steady beat is taken for a clock", 0))
     # a single frame that does not belong
     for k, s in S.items():
@@ -1204,20 +1374,20 @@ def audit(parts, fps, cuts=(), alive=True, middle=(), angles={}, planted={}, wei
     if alive:
         for a, b in _runs((M.sum(0) == 0 if still < .5 else np.stack(list(S.values())).max(0) < 1e-6) & ok & busy):       # a real stalker stands for seconds, but it breathes
             if b - a > (.25 + still) * fps:
-                fail.append((f"everything stands still for {(b - a) / fps:.1f} s", a))
+                calmly.append((f"everything stands still for {(b - a) / fps:.1f} s", a))
         if num["nearly still"] > max(.08, still):
             low = np.zeros(n, bool)
             low[np.nonzero(ok & busy)[0][calm]] = True
             dead = sorted(((int(i), int(j) - 1) for i, j in _runs(low)), key=lambda q: q[0] - q[1])[:3]
-            fail.append((f"move, stop, move, stop: nearly still {num['nearly still']:.0%} of the time (aim under {max(.08, still):.0%}), longest in frames " + ", ".join(f"{i + first}-{j + first}" for i, j in sorted(dead)), dead[0][0]))
+            calmly.append((f"move, stop, move, stop: nearly still {num['nearly still']:.0%} of the time (aim under {max(.08, still):.0%}), longest in frames " + ", ".join(f"{i + first}-{j + first}" for i, j in sorted(dead)), dead[0][0]))
         if num["one part alone"] > max(.12, still):
-            fail.append((f"one part moves while the rest waits {num['one part alone']:.0%} of the time", 0))
+            calmly.append((f"one part moves while the rest waits {num['one part alone']:.0%} of the time", 0))
         for k in middle:
             q = float((~M[list(S).index(k)][ok & busy]).mean())
             if q > max(.35, still):
-                fail.append((f"{k} takes no part {q:.0%} of the time: the middle of the body answers every move", 0))
+                calmly.append((f"{k} takes no part {q:.0%} of the time: the middle of the body answers every move", 0))
         for k, s in S.items():
-            if not np.any(s > 1e-6) and k not in planted:                              # a foot may stand through a whole stretch
+            if not np.any(s > 1e-6) and k not in planted and k not in props:                              # a foot may stand through a whole stretch
                 fail.append((f"{k} never moves at all", 0))
     # starts that fall on the same frame
     B, own = next((np.asarray(parts[k], float) for k in middle if k in parts and np.asarray(parts[k]).ndim == 2), None), S
@@ -1227,7 +1397,11 @@ def audit(parts, fps, cuts=(), alive=True, middle=(), angles={}, planted={}, wei
         own = {k: _speed(np.asarray(p, float) - B, fps) if k in P3 and P3[k].shape == B.shape and k not in planted and P3[k] is not B else S[k] for k, p in parts.items()}      # who travels is asked what its parts do beside the way they all go
     big = {k: max(np.percentile(s[ok], 95), 1e-9) for k, s in own.items()}
     on = {k: [a for a, b in _runs((s > .25 * big[k]) & ok) if b - a > .08 * fps] for k, s in own.items()}
-    each = {k: np.mean(np.diff(on[k])) for k in planted if len(on.get(k, ())) >= 3 and np.std(np.diff(on[k])) < .3 * np.mean(np.diff(on[k]))}
+    beats = dict(on)
+    for k, (_, l) in planted.items():                                                    # the beat of the feet, also of feet that are only given as planted: what swings with them may keep time
+        if k not in on:
+            beats[k] = [a for a, b in _runs(np.asarray(l) > .5) if a > 0]
+    each = {k: np.mean(np.diff(beats[k])) for k in planted if len(beats.get(k, ())) >= 3 and np.std(np.diff(beats[k])) < .3 * np.mean(np.diff(beats[k]))}
     timed = set(planted) | {k for k in on if len(on[k]) >= 4 and any(abs(np.mean(np.diff(on[k])) / g / m - 1) < .12 for g in each.values() for m in (.5, 1))}      # parts that go with the feet of a steady gait
     pair = [abs(a - b) for k in on for l in on if k < l if not (k in timed and l in timed) for a in on[k] for b in on[l] if abs(a - b) <= .25 * fps]
     if len(pair) >= 6:
@@ -1261,10 +1435,12 @@ def audit(parts, fps, cuts=(), alive=True, middle=(), angles={}, planted={}, wei
             if i is not None and len(twin[i]) >= 2:
                 fail.append((f"{k} makes the same move {len(twin[i]) + 1} times (frames {', '.join(str(int(a[j]) + first) for j in sorted([i] + twin[i]))}): another way, size and tempo each time", a[i]))
         for k, s in S.items():
+            if k in props:
+                continue
             for a, b in _runs((s < .06 * ref[k]) & ok & busy):
                 held = any(p - 2 <= a + first and b + first <= q + 2 for p, q in grips.get(k, ()))
                 if b - a > ((20 if held else 5) if k in planted else 3 if held else min(1.5 / (1.001 - still), 6)) * fps:          # what stands may stand, but not for a whole film
-                    fail.append((f"{k} does nothing for {(b - a) / fps:.1f} s", a))
+                    (fail if k in planted or held else calmly).append((f"{k} does nothing for {(b - a) / fps:.1f} s", a))
     # joints
     for k, j in angles.items():
         d = np.asarray(j["deg"], float)
@@ -1283,6 +1459,8 @@ def audit(parts, fps, cuts=(), alive=True, middle=(), angles={}, planted={}, wei
         at = np.array([p[a:b].mean(0) for a, b in _runs(l)])
         step = np.median(np.linalg.norm(np.diff(at, axis=0), axis=1)) if len(at) > 2 else np.ptp(p, 0).max()
         for a, b in _runs(l[1:] & l[:-1] & ok[:len(s)] & (s > (slip if slip is not None else .01 * step + 1e-9))):
+            if slip is None and s[a:b].sum() < .025 * step:                                # a few millimetres of give: skin and sole do that
+                continue
             meant = any(p_ - 1 <= a + 1 + first and b + first <= q_ + 1 for p_, q_ in slides.get(k, ()))
             (look if meant else fail).append((f"{k} slides {s[a:b].sum() / max(step, 1e-9):.0%} of a step while it carries weight", a + 1))
     if weight is not None:
@@ -1291,8 +1469,10 @@ def audit(parts, fps, cuts=(), alive=True, middle=(), angles={}, planted={}, wei
         for a, b in _runs(off):
             if b - a > .15 * fps:
                 look.append((f"nothing carries it for {(b - a) / fps:.1f} s: it falls like a stone (9.8 m a second, every second) unless wings, water or a rope hold it", a))
-        for a, b in _runs(~off & (np.array([_out(com[i, :2], sup[i][np.asarray(l[i]) > .5][:, :2]) for i in range(len(com))]) > 0)):
-            if b - a > .3 * fps:
+        far = np.array([_out(com[i, :2], sup[i][np.asarray(l[i]) > .5][:, :2]) for i in range(len(com))])
+        for a, b in _runs(~off & (far > 0)):
+            caught = b < len(com) and b - a < .7 * fps and np.linalg.norm(com[b, :2] - com[a, :2]) > far[a:b].max()    # a walk IS a fall that the next foot catches
+            if b - a > .3 * fps and not caught:
                 look.append((f"the weight is outside its feet for {(b - a) / fps:.1f} s: falling, or a push is missing", a))
     if speeds is None and alive:
         look.append(("not asked here: is anything too quick or too busy? Lay it beside real footage (scripts/track.js, move.pace, move.beside)", 0))
@@ -1331,6 +1511,38 @@ def stays(ends, fps, size, most=.4, near=.3, long=3., rests=(), say=True):
             print(f"  {k:16s} in one place {share:4.0%} of the time, longest {t:4.1f} s (frames {a}-{b}), comes back {len(runs) - 1} times" + ("   rests" if k in rests else "   MEND: give it something to do" if bad else ""))
     if say:
         print("move.stays:", "PASS" if ok else "FAIL")
+    return ok
+
+
+def elbows(arms, fps, size, body=(), high=68., slow=1.5, long=.4, works=(), say=True):
+    """Which resting arm holds its own elbow up? The hand lies well, `hovers` is content, and the picture still looks wrong: nobody at rest carries the upper arm level with the shoulder, it hangs, or something carries the elbow. Same for a bird's or a machine's idle limb.
+    arms: {name: (shoulder, elbow, hand)}, each (n, 3). body: [(a, b, radius)] what an elbow can lie on (a table, a rail, a knee, a back rest). high: degrees of the upper arm from straight down that nobody holds idly (90 = level). slow: hand and elbow calmer than this many sizes a second. works: as in hovers, frames where the arm does something."""
+    ok = True
+    for k, (a, e, h) in arms.items():
+        a, e, h = (np.asarray(q, float) for q in (a, e, h))
+        u = e - a
+        lift = np.degrees(np.arccos(np.clip(-u[:, 2] / np.maximum(np.linalg.norm(u, axis=1), 1e-9), -1, 1)))
+        v = np.maximum(*(np.linalg.norm(np.gradient(q, axis=0), axis=1) for q in (e, h))) * fps / size
+        lies = np.zeros(len(e), bool)
+        for q in (body.values() if isinstance(body, dict) else body):
+            p0, p1, r = q[-3:]
+            p0, p1 = np.broadcast_to(np.asarray(p0, float), e.shape), np.broadcast_to(np.asarray(p1, float), e.shape)
+            d = p1 - p0
+            w = np.clip(((e - p0) * d).sum(1) / np.maximum((d * d).sum(1), 1e-9), 0, 1)
+            lies |= np.linalg.norm(e - p0 - w[:, None] * d, axis=1) - r < .22 * size
+        up = (lift > high) & (v < slow) & ~lies
+        for q, b in _runs(~up):                                                          # a twitch on the way does not make it work
+            if 0 < q and b < len(up) and b - q <= .22 * fps and (lift[q:b] > high).all():
+                up[q:b] = True
+        if isinstance(works, dict) and k in works:
+            for q, b in [works[k]] if np.ndim(works[k][0]) == 0 else works[k]:
+                up[q:b + 1] = False
+        elif k in works:
+            up[:] = False
+        bad = [(q, b - 1) for q, b in _runs(up) if b - q > long * fps]
+        ok &= not bad
+        if say:
+            print(f"  {k:16s} " + ("; ".join(f"frames {q}-{b} at rest with the upper arm {np.median(lift[q:b + 1]):.0f} degrees up" for q, b in bad) + "   MEND: bring the hand's resting place nearer or lower, point the pole down (act.drape), or lay the elbow on something" if bad else "hangs, lies or works"))
     return ok
 
 
@@ -1374,12 +1586,16 @@ def hovers(ends, body, fps, size, near=.18, slow=.6, long=.4, works=(), say=True
     return ok
 
 
-def walks(hips, loads, fps, leg, say=True, slow=.35):
+def walks(hips, loads, fps, leg, say=True, slow=.35, old=0.):
     """Is this a walk or a puppet being carried? Two legs or four. hips: (frames, 3), loads: (frames, feet), 1 = it carries; only the frames in which it walks on steadily. leg: hip to ground.
     Asked, in shares that hold for any size (people measured: speed within a step changes by 10 to 20 %, the hips rise and sink by 3 to 6 % of the leg, both feet are down 20 to 25 % of the time, 30 to 40 % when old):
-    does it go ahead evenly, does it rise and sink at all, does the weight pass over both feet or does it leap from one to the next, is the rhythm human but not a clock. Returns True when nothing is far off."""
+    does it go ahead evenly, does it rise and sink at all, does the weight pass over both feet or does it leap from one to the next, is the rhythm human but not a clock. Returns True when nothing is far off.
+    old: 0 to 1, frail, hurt, on a stick or heavily loaded: small flat steps, long on both feet, uneven in pace. What is a fault in a young walk is the truth in this one."""
     h, l = np.asarray(hips, float), np.asarray(loads, float) > .5
     v = np.linalg.norm(np.diff(h[:, :2], axis=0), axis=1) * fps
+    if v.mean() < .15 * leg:                                                          # under a sixth of a leg a second nobody walks
+        print("move.walks: it stands, or shifts its feet: nothing to say about a walk. Give only the frames in which it goes on")
+        return True
     land = np.sort(np.concatenate([np.nonzero(np.diff(l[:, k].astype(int)) > 0)[0] for k in range(l.shape[1])]))
     if len(land) < 4:
         print("move.walks: fewer than four steps, nothing to say")
@@ -1391,13 +1607,14 @@ def walks(hips, loads, fps, leg, say=True, slow=.35):
         return True
     w = max(int(np.mean(gap)), 2)
     trend = np.convolve(np.pad(v, w, "edge"), np.ones(2 * w + 1) / (2 * w + 1), "same")[w:-w]
+    trend = np.maximum(trend, .05 * leg)
     uneven = (np.percentile(v / trend, 95) - np.percentile(v / trend, 5)) / 2
     base = np.convolve(np.pad(h[:, 2], w, "edge"), np.ones(2 * w + 1) / (2 * w + 1), "same")[w:-w]
     bob = np.ptp(np.percentile(h[:, 2] - base, [4, 96])) / leg
     both = float((l.sum(1) >= 2).mean())
     step = float(np.mean(v)) * np.mean(gap) / fps / leg
-    rows = [("pace within a step", f"+- {uneven:.0%}", uneven < .25, "it lurches: the hips go from foot to foot instead of between them"), ("rise and sink", f"{bob:.1%} of the leg", .012 < bob < .09, "it glides like on a rail" if bob <= .012 else "it bounces"),
-            ("both feet down", f"{both:.0%}", .1 < both < .6 or l.shape[1] > 2, "it runs" if both <= .1 else "it shuffles"), ("steps", f"{step:.2f} of the leg, {np.mean(gap) / fps:.2f} s, uneven by {np.std(gap) / np.mean(gap):.0%}", slow < step < 1.15, "the length of the steps does not fit the leg")]
+    rows = [("pace within a step", f"+- {uneven:.0%}", uneven < .25 + .2 * old, "it lurches: the hips go from foot to foot instead of between them"), ("rise and sink", f"{bob:.1%} of the leg", .012 - .007 * old < bob < .09, "it glides like on a rail" if bob <= .012 else "it bounces"),
+            ("both feet down", f"{both:.0%}", .1 < both < .6 + .15 * old or l.shape[1] > 2, "it runs" if both <= .1 else "it shuffles"), ("steps", f"{step:.2f} of the leg, {np.mean(gap) / fps:.2f} s, uneven by {np.std(gap) / np.mean(gap):.0%}", slow < step < 1.15, "the length of the steps does not fit the leg")]
     ok = all(r[2] for r in rows)
     if say:
         for n_, x, good, why in rows:
@@ -1475,6 +1692,46 @@ def turns(rots, fps, most=60., say=True):
     if say:
         print("move.turns:", "PASS" if ok else "FAIL")
     return ok
+
+
+def minds(rots, fps, real=None, step=8., most=1.6, say=True):
+    """How often does a part change its mind? rots: {name: (n, 3, 3) turns in the world}, forward is +y, up +z in the part's own frame. Counts new directions, side to side and up and down, that differ by more than 'step' degrees; a swing back counts again.
+    real: {name: (side, updown)} counted on footage of the same kind in the same state, for as many seconds as this film; more than 'most' times that, with two to spare, is a FAIL. Right speeds do not help a body that turns forty times where the real one turns seven.
+    Without 'real' it only counts: go and count. Returns {name: (side, updown)}, and prints PASS or FAIL when it has something to compare with."""
+    def count(a):
+        n, ext, d = 0, a[0], 0
+        for v in a:
+            if d == 0:
+                if abs(v - a[0]) > step:
+                    n, d, ext = n + 1, np.sign(v - a[0]), v
+            elif (v - ext) * d > 0:
+                ext = v
+            elif (ext - v) * d > step:
+                n, d, ext = n + 1, -d, v
+        return n
+    out, ok = {}, True
+    for k, R in rots.items():
+        f = np.asarray(R, float)[:, :, 1]
+        out[k] = (count(np.degrees(np.unwrap(np.arctan2(f[:, 0], f[:, 1])))), count(np.degrees(np.arcsin(np.clip(f[:, 2], -1, 1)))))
+        good = real is None or k not in real or all(o <= most * r + 2 for o, r in zip(out[k], real[k]))
+        ok &= good
+        if say:
+            print(f"  {k:10s} new directions in {len(f) / fps:.1f} s: side to side {out[k][0]:3d}, up and down {out[k][1]:3d}" + (f"   real one {real[k][0]}, {real[k][1]}" if real and k in real else "") + ("" if good else "   MEND: it cannot sit still"))
+    if say and real:
+        print("move.minds:", "PASS" if ok else "FAIL")
+    return out
+
+
+def home(rots, fps, before, after, most=14., say=True):
+    """Does the body come home after a big act? rots: {name: (n, 3, 3) turns in the world}; before, after: (from, to) seconds of rest on both sides. A trunk or shoulder that rests more than 'most' degrees from where it rested before is stuck, often on a hand
+    that was given a place its arm cannot reach. Leave out what the story moved on purpose. Returns {name: degrees}."""
+    mid = lambda R, w: (lambda m: (lambda u, v: u @ np.diag([1, 1, np.sign(np.linalg.det(u @ v))]) @ v)(*np.linalg.svd(m)[::2]))(np.asarray(R, float)[int(w[0] * fps):int(w[1] * fps) + 1].mean(0))
+    out = {k: float(np.degrees(np.arccos(np.clip((np.trace(mid(R, before).T @ mid(R, after)) - 1) / 2, -1, 1)))) for k, R in rots.items()}
+    if say:
+        for k, v in out.items():
+            print(f"  {k:10s} rests {v:4.0f} degrees from where it rested before" + ("   MEND: it is stuck" if v > most else ""))
+        print("move.home:", "PASS" if all(v <= most for v in out.values()) else "FAIL")
+    return out
 
 
 def big_act(end, body, at, fps, name="act", say=True, windup=1.2):

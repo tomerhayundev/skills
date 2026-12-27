@@ -90,6 +90,9 @@ Look at the stitched picture at 1:1 along the seams before handing it over.
 - Remote render machine (setup.md): `scripts/job.py` packs the scene with what it needs, gives every scene the same command line
   (`stills 12,60,110 50 96`, `full 1-96`, `build`), writes errors back as a picture, and checks what returns (`job.py unpack`: missing, black
   and broken frames). A tool that keeps scans in its own store wants their names in the job; `shade.scan` then finds them there.
+- Before a scene goes to another machine, unpack the very package you will send and run its own command here for one frame, small
+  (10 to 20% size, a few samples). The picture must lie in the output folder that command names. A scene that writes beside its own
+  data ends without an error, and the machine finds no frames: hours in the queue for nothing.
 - When you may build here but not render: run `build` here, send stills with the word `bracket` (each one also a stop up and a stop down), and set
   the exposure from what comes back. A guess at light levels is then one trip, not three.
 - Two machines, one film: develop every frame with the same fixed look (`finish.look` on one lit frame, or

@@ -1,6 +1,7 @@
-"""Does every shot leave while something still happens? Reads a draft or a finished film, finds its cuts, and measures what moves by itself in each shot (the camera's own drift taken out).
+"""Does every shot leave while something still happens, and does its pace go on over the cut? Reads a draft or a finished film, finds its cuts, and measures what moves by itself in each shot (the camera's own drift taken out).
     python dead_ends.py film.mp4 [sheet.jpg]
-Prints per shot when its action runs; LOOK where the numbers cannot tell; MEND where it has been over for more than .35 s before the cut, or has not begun .5 s after it. The last shot may rest. Needs ffmpeg, numpy, PIL. A slow bright film with faint action (steam, dust) can fall under the limit: look at the sheet before you believe it."""
+Prints per shot when its action runs; LOOK where the numbers cannot tell; MEND where it has been over for more than .35 s before the cut, or has not begun .5 s after it. The last shot may rest. Then every cut: how fast the whole picture changes (action, light and camera together) in the .6 s before and after it. MEND where a fast shot drops into one that is more than 6 times slower: it feels like a jolt, however good both shots are.
+Needs ffmpeg, numpy, PIL. A slow bright film with faint action (steam, dust) can fall under the limit: look at the sheet before you believe it."""
 import subprocess
 import sys
 
@@ -64,9 +65,18 @@ def main(path, sheet=None):
         if first > .5 and n:
             say.append(f"nothing yet for {first:.1f} s: begin the action earlier")
         if last > .35 and n < len(ends) - 2:
-            say.append(f"over for {last:.1f} s before the cut: leave earlier, or stretch the action")
+            say.append(f"over for {last:.1f} s before the cut: leave earlier, or stretch the action (a shadow or a light that slides over the whole picture is taken for the camera: compare the last frame with the one half a second earlier by eye)")
         bad += bool(say)
         print(f"shot {n + 1}  {a / fps:5.1f} to {b / fps:5.1f} s   acts from {first:.1f} to {(b - a) / fps - last:.1f} of {(b - a) / fps:.1f}   " + ("MEND: " + "; ".join(say) if say else "ok"))
+    for n, c in enumerate(cuts):
+        h = int(.6 * fps)
+        change = lambda i0, i1: float(np.median([np.abs(F[i + step] - F[i]).mean() * fps / step for i in range(i0, max(i1 - step, i0 + 1))]))
+        a, b = change(max(ends[n], c - h), c), change(c, min(ends[n + 2], c + h))
+        r = a / max(b, 1.)
+        jolt = r > 6 and a > 40
+        bad += jolt
+        print(f"cut {n + 1}   at {c / fps:5.1f} s   the picture changes {a:.0f} before, {b:.0f} after   " + (f"MEND: {r:.0f} times slower at once: start the first shot in the middle of its movement and slower, or let the second go on with it" if jolt
+              else f"LOOK: {r:.0f} times slower after it" if r > 3 and a > 40 else f"LOOK: {1 / r:.0f} times faster after it, right only if the action begins there on purpose" if r < 1 / 12 and b > 40 else "ok"))
     print("dead_ends:", "FAIL" if bad else "PASS")
     if sheet:
         from PIL import Image

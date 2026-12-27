@@ -182,7 +182,7 @@ images. Two or three lighting variations make the set robust.
 | Target | Format | Rules |
 |---|---|---|
 | Web viewer, AR | GLB | Apply rotation and scale; origin at the base centre; real metres; one Principled BSDF with image textures on UVs only; 1024 px JPEG textures (2048 only for close inspection), under ~5 MB (3 MB for phones and AR); Draco compresses geometry only: on for meshes over ~50k triangles served to a viewer, off for files going to another tool or model |
-| Game engine | FBX or GLB | Triangle budget per platform; Y-up as the engine wants; one material per draw call where possible |
+| Game engine | GLB; FBX where the engine wants it (bodies with bones) | See "Into a game engine" below |
 | Pipeline, film | USD | `bpy.ops.wm.usd_export(...)` with preview surfaces |
 | 3D printing | STL | Watertight, manifold, millimetres (`global_scale=1000` from metres), minimum wall thickness for the material; check undercuts and draft if it will be cast |
 | Other software | OBJ (+ .mtl and textures) | Only when nothing better is accepted |
@@ -197,6 +197,19 @@ bm.export_glb([web], "product.glb", tex="JPEG", max_tex=1024)
 A material that is already plain image textures can skip the bake: `bm.uv_box(ob)` (real-size box UVs) and
 `bm.image_material(..., uv=True)`; box projection on object coordinates renders in Blender but does not export.
 The exporter's own default writes PNG for roughness and normal and tripled one file to 9 MB: keep `tex="JPEG"`.
+
+**Into a game engine.** Most trouble on this trip is silent: no error, only a wrong size, a wrong side, a hollow part. So send a dull test piece once, and measure every arrival.
+1. **Test piece, once per project:** a box of 1 x 2 x 3 m, an arrow on its front, the letter R on its right side, one shiny and one dull half. Read its size inside the engine (Unreal counts centimetres: 100 x 200 x 300),
+   see where the arrow points and whether the R reads. Write the settings that worked into the project's notes; every later export uses them.
+2. **Sides.** Blender and some engines are mirrored systems (Blender +Y is Unreal -Y). The export corrects the model; it does not correct numbers you carry over yourself (positions, a height picture, a path): turn those once, in one place.
+3. **Fronts only.** An engine draws a face from its front; Blender shows both sides. `bm.qa` tests each loose part, `bm.back_faces(path)` paints every visible back red. A thin sheet gets a real thickness.
+4. **Count.** `bm.count(objs)` before a clean-up, a join and the export, the same number after (`check_glb.py --parts N`). `Mesh.validate()` takes away every face that names one point twice (a triangle written as a quad), prints nothing
+   and only returns True: write such faces as triangles, and treat True as an error.
+5. **Pictures.** Bake first, as above. Between two points a picture is stretched, so it may not turn a corner inside one face: start a new strip at each edge.
+6. **What stops a body is its own model:** a few boxes for walls, floor, steps and heavy things, `bm.solids(ob, boxes)`, with doorways wider than the walker. The names it gives (`UCX_<model>_00`) are read by Unreal's FBX import; Godot reads the
+   ending `-convcolonly`; elsewhere assign them by hand. Then walk it: in, out, against every wall.
+7. **Keep one source:** the script or the .blend. A repair made only in the engine is gone at the next export.
+Run for Unreal 5.9 with still models by FBX; for other engines these are the makers' documents, not our tests. Triangles: ask for the budget of the platform.
 
 Validate every export: `blender -b --factory-startup --python scripts/check_glb.py -- product.glb --height 0.07`
 reads it into an empty scene and prints size in MB and metres, triangles, textures, where the origin sits and

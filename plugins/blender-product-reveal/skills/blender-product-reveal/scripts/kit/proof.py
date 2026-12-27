@@ -1,10 +1,11 @@
-"""kit.proof: checks that can fail. Plain numpy, any Python; pictures are read with PIL. Each prints a verdict and returns it.
+"""kit.proof: checks that can fail. Plain numpy, any Python; pictures are read with PIL, or by Blender itself. Each prints a verdict and returns it.
 
     proof.tiles("ref.jpg", "ours.png", "tiles.jpg")             # against a reference from the same camera: which patch is off, by how much, in what way
     proof.materials("ref.jpg", "ours.png", masks)               # material by material, by the spread of its tones, not by one average
     proof.held({name: points}, ground=z)                        # everything hangs on something that stands
     proof.clear(way, {name: points})                            # nothing in the way of whoever travels, or of the lens
     proof.detail({name: (points, size)}, eyes, lens, px)        # is each thing fine enough for the closest it is ever seen
+    proof.alike("picture.png", bm.part_masks(boards, "map.png"))  # neighbours that cannot be told apart, or that wear one and the same picture
     proof.meter(light)                                          # one long take through bright and dim places: how the exposure follows
 """
 import numpy as np
@@ -13,7 +14,18 @@ import numpy as np
 def _img(p, size=None):
     if isinstance(p, np.ndarray):
         return p.astype(float) if p.max() > 1.5 else p * 255.
-    from PIL import Image
+    try:
+        from PIL import Image
+    except ImportError:                                                                                 # inside Blender, which has no PIL
+        import bpy
+        im = bpy.data.images.load(p, check_existing=False)
+        if size:
+            im.scale(*size)
+        px = np.empty(im.size[0] * im.size[1] * 4, np.float32)
+        im.pixels.foreach_get(px)
+        px = px.reshape(im.size[1], im.size[0], 4)[::-1, :, :3] * 255.
+        bpy.data.images.remove(im)
+        return px.astype(float)
     im = Image.open(p).convert("RGB")
     return np.asarray(im.resize(size, Image.LANCZOS) if size else im, float)
 
@@ -154,6 +166,79 @@ def detail(things, eyes, lens, px, sensor=36., most=6.):
             bad.append((k, float(p), i[1] * max(len(E) // 400, 1)))
     print("proof.detail:", "PASS" if not bad else "FAIL " + "; ".join(f"{k} {p:.0f} px at frame {i}" for k, p, i in bad))
     return dict(verdict="FAIL" if bad else "PASS", coarse=bad)
+
+
+def _own_view(A, m, size=(160, 14)):
+    """A part turned straight: its lightness along (160) and across (14) its own length, and its thickness in pixels."""
+    y, x = np.nonzero(m)
+    P = np.c_[x, y].astype(float)
+    c = P.mean(0)
+    w, v = np.linalg.eigh(np.cov((P - c).T))
+    a, b = v[:, 1], v[:, 0]
+    s, t = (P - c) @ a, (P - c) @ b
+    lo, hi = np.percentile(s, (2, 98))
+    q = np.linspace(lo, hi, size[0])
+    k = np.clip(((s - lo) / max(hi - lo, 1e-6) * 23.999).astype(int), 0, 23)                    # its middle line and thickness, bin by bin, so that perspective and a bend do no harm
+    ok = np.bincount(k, minlength=24) > 3
+    mid, thick = np.zeros(24), np.zeros(24)
+    for i in np.flatnonzero(ok):
+        l, h = np.percentile(t[k == i], (4, 96))
+        mid[i], thick[i] = (l + h) / 2, h - l
+    g = (np.flatnonzero(ok) + .5) / 24 * (hi - lo) + lo
+    M, H = np.interp(q, g, mid[ok]), np.interp(q, g, thick[ok])
+    u = np.linspace(-.40, .40, size[1])
+    X = c + q[:, None, None] * a + (M[:, None] + H[:, None] * u)[..., None] * b
+    i, j = np.clip(X[..., 1].round().astype(int), 0, m.shape[0] - 1), np.clip(X[..., 0].round().astype(int), 0, m.shape[1] - 1)
+    return A[i, j], m[i, j], float(np.median(thick[ok])), hi - lo
+
+
+def alike(picture, masks, tone=2.5, thick=.05, same=.40, most=.34, say=10):
+    """Six or more neighbouring parts of one kind (boards, stones, tiles, slats, leaves of a book) as the lens sees them, some 60 pixels long at least. masks: {name: mask}, from `bm.part_masks`.
+    Every part is laid straight and compared with its three nearest neighbours: middle tone, thickness, pattern. Two cannot be told apart when tone and thickness are the same; two wear the same picture when the pattern
+    of one, moved along or turned round, falls on the other: shifting one picture along each part does not hide it. FAIL when more than `most` of the pairs are one or the other. Cure: three source pictures at least
+    (three trees, three batches), then a tone, a thickness and a wear for each part. Measured: a photographed floor of old boards had 21% of its pairs too close in tone and no pattern above .18; one board stamped on every place, moved and re-toned, gave .48 to .96. A thing that is alike by its making (new tiles, machine parts) may fail with a reason."""
+    A = _img(picture)
+    L, W, G = _tones(A)
+    R = {}
+    for n, m in masks.items():
+        m = np.asarray(m) > .5
+        if m.sum() < 250:
+            continue
+        S, on, h, l = _own_view(L, m)
+        if on.mean() < .7 or l < 40:
+            continue
+        S = np.where(on, S, np.median(S[on]))
+        k = np.ones(25) / 25
+        S = S - np.stack([np.convolve(np.pad(r, 12, mode="edge"), k, "valid") for r in S.T], 1)      # only the pattern: shade and light that change slowly go out
+        y, x = np.nonzero(m)
+        R[n] = (S, np.array([np.median(L[m]), np.median(W[m]), np.median(G[m])]), h, np.array([x.mean(), y.mean()]))
+    names, pairs, seen = list(R), [], set()
+    if len(names) < 4:
+        print(f"proof.alike: only {len(names)} parts are large enough in the picture; go nearer or give more")
+        return dict(verdict="CANNOT SAY", pairs=[])
+
+    def match(a, b):                                                                                    # the best agreement over all shifts along the part and the four ways to turn it
+        best = 0.
+        for q in (b, b[::-1], b[:, ::-1], b[::-1, ::-1]):
+            for s in range(-90, 91):
+                x, y = (a[s:], q[:len(q) - s]) if s >= 0 else (a[:s], q[-s:])
+                x, y = x - x.mean(), y - y.mean()
+                best = max(best, float((x * y).sum() / (np.sqrt((x * x).sum() * (y * y).sum()) + 1e-9)))
+        return best
+    for a in names:
+        for b in sorted(names, key=lambda n: np.linalg.norm(R[n][3] - R[a][3]))[1:4]:
+            if (b, a) in seen:
+                continue
+            seen.add((a, b))
+            d, t, c = float(np.linalg.norm(R[a][1] - R[b][1])), abs(R[a][2] / R[b][2] - 1), match(R[a][0], R[b][0])
+            pairs.append((a, b, d, t, c, "one picture" if c > same else "cannot be told apart" if d < tone and t < thick else ""))
+    bad = [p for p in pairs if p[5]]
+    ok = len(bad) <= most * len(pairs)
+    print(f"proof.alike: {'PASS' if ok else 'FAIL'}, {len(bad)} of {len(pairs)} pairs of neighbours are alike; tones differ by {np.median([p[2] for p in pairs]):.1f}, thickness by {np.median([p[3] for p in pairs]) * 100:.0f}%, "
+          f"patterns agree {np.median([p[4] for p in pairs]):.2f} (middle values)")
+    for a, b, d, t, c, w in sorted(bad, key=lambda p: -p[4])[:say]:
+        print(f"  {a} / {b}: {w} (tone {d:.1f}, thickness {t * 100:.0f}%, pattern {c:.2f})")
+    return dict(verdict="PASS" if ok else "FAIL", pairs=pairs)
 
 
 def meter(light, fps=24, follow=.42, least=.74, most=1.32, slow=.8):

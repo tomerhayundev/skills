@@ -1,6 +1,6 @@
 # From a movement to a body in a place
 
-For stages 4 to 6: the bare rig moves well, now it gets flesh, a cover and light. Worked example, start to end: `examples/four_legs.py` (the movement, writes the joints of every frame), `examples/body_on.py` (one body round them), `examples/dressed.py` (coat, eyes, place, lens).
+For stages 4 to 6: the bare rig moves well, now it gets flesh, a cover and light. Worked example, start to end: `examples/four_legs.py` (the movement, writes the joints of every frame), `examples/body_on.py` (one body round them), `examples/dressed.py` (coat, eyes, place, lens). A person in clothes: `examples/dressed_person.py`, walk to render in one file.
 The three are separate files on purpose: the movement can be mended without touching the coat, the coat without touching the movement.
 
 **The proof this order works**: the same grey tubes that judges called "a toy" became, with one continuous skin, a short coat and true smear, a dog that is taken for a photograph at first glance. Nothing in the movement was changed. So do not judge a movement's look by its tubes, and do not polish tubes: at the gate of stage 3 go on.
@@ -13,16 +13,16 @@ The three are separate files on purpose: the movement can be mended without touc
    - A photo of a furred or feathered animal shows the outside of its coat: measure yours with the coat on (`grey.coated`: 13 mm all round on a small monkey, a third of its arm).
    - The movement needs the same measures (where joints lie, how long a leg is). Take them once, before the rig, and build both from them.
    - Correct what is over 8 % off, worst first, and measure again: three rounds of a minute each. A place marked wrongly on your own body shows as one huge number among good ones.
-3. **Fill what fills this body, not one sausage for each bone.** Look at it from the side, the front and above. A chest deep and narrow; a waist drawn up; a back that is one long beam; a neck that is a wedge and starts at the breast bone; a thigh broad from the side and flat from the front; the bone right under the skin at knee, heel, wrist and brow. The middle first, then one side, then `both()`.
+3. **The trunk and neck from measured sections (`Flesh.trunk`), the large muscles as spindles on the bones (`Flesh.muscle`)**, see [anatomy](../character/anatomy.md); then the small volumes. **Fill what fills this body, not one sausage for each bone.** Look at it from the side, the front and above. A chest deep and narrow; a waist drawn up; a back that is one long beam; a neck that is a wedge and starts at the breast bone; a thigh broad from the side and flat from the front; the bone right under the skin at knee, heel, wrist and brow. The middle first, then one side, then `both()`.
    - A long part with many joints (tail, trunk, finger, neck) is one `rope`, never limbs melted into each other: melting adds flesh at every joint, and it comes out as a string of beads.
    - A chain simulated with four links has four corners. Draw it through a smooth line with more links (`rope()` in the example).
    - Eyes lie in sockets under a roof: `ball(...).cut()`, then the brow. A ball set on the skin is a button.
    - Feet have toes. Seen on the ground in every step, a sock is noticed before a face is.
 4. **`weights`** blends over the skin, not through the air, so a hand resting near a thigh is not glued to it. **`pose`** gives a folded joint its lost flesh back and lets a longer stretch get thinner. A limb that turns along its own length needs its side given at both ends, or it is wrung out at one ring.
 5. **`jiggle`** what is loose: ears, belly, cheeks, a load. Little of it (one to three centimetres on a dog); it is felt, not seen.
-6. **`swell`** what works: a muscle is thick when it is short. Take how much from the joint it bends and from the load the leg carries (4 to 8 % of the limb's thickness); ribs from the breath, a throat from the swallow, a cheek from the food. `near` makes the patch.
+6. **`work`** makes every muscle thick when it is short and thin when it is stretched, from the joints alone; **`swell`** does by hand what is no muscle across a joint: a muscle is thick when it is short. Take how much from the joint it bends and from the load the leg carries (4 to 8 % of the limb's thickness); ribs from the breath, a throat from the swallow, a cheek from the food. `near` makes the patch.
 7. **`lie_on`** last: what carries weight goes flat and wide on what it stands, sits or leans on. A paw that stays a ball dips into the ground or hovers over it. If more than a third of a sole is under, the movement is wrong, not the flesh.
-8. **`check`**: closed skin, volume kept, no long stretch. Then look: at rest from four sides, and the film's hardest moments near (most folded, most stretched, the turn). `body_on.py folder near` does both.
+8. **`check`**: closed skin, volume kept, no long stretch; **`girth`**: every folded or turned joint keeps its thickness. Then look: at rest from four sides, and the film's hardest moments near (most folded, most stretched, the turn). `body_on.py folder near` does both.
 
 A rigid thing (a machine, a lamp, a car) skips all this: each part is a mesh carried by its own frame, and `skinned.follow` gives it keys.
 
@@ -52,6 +52,10 @@ A rigid thing (a machine, a lamp, a car) skips all this: each part is a mesh car
 
 - A scanned ground and a photographed place, never a plain floor and an empty sky. A low sun from behind and the side for the edge of the coat, the place's own light for the rest, bright enough that the side towards the lens is read.
 - Ground level where it treads, uneven beside it, contact shadows under each foot. In grass, snow, sand or water the ground answers (`passive.md`).
+- **Solve outside the film, even where the solver could run inside it.** Blender's own Python has no scipy; `kit.whole` then uses its own numbers, so solving, measuring and grey clips can all go to a render machine as one job and leave the user's PC free. Solve every moment the film asks for outside (each frame, and the moment the shutter closes for the smear), save the poses in one file and let the film only read them, with an error when a moment is missing. It also keeps the approved movement apart from the look: colour work can no longer change it.
+- **Small movements are set again when the cover is on.** What a grey body seen from afar needs to be readable is too much on a face with skin seen close: a chew that read well in grey gaped like a shout. Look at six following frames of each small act from near, turn its size down, leave its timing alone.
+- **The rock, the seat, the ground must fit the approved pose, not the other way round.** Measure the lowest points of feet, hands and trunk through the whole take, then shape the ground under them (a shallow hollow where a hand reaches lower than the feet stand).
+- **What is held smears with the hand.** A smear written per point (velocity on body and hair) does not reach a small object that is only moved to its place: the hand blurs, the thing in it stays sharp and seems to float. Give it the same speed, and look at the fastest frame of every carry.
 - 420,000 hairs, 1152 x 648, 48 samples: some 4 s a frame on a 10 GB card. So look at a dressed frame early, and render the whole movement dressed at small size before judging it.
 
 ## Order of looking

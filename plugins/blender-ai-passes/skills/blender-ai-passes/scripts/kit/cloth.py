@@ -89,7 +89,7 @@ class Sheet:
 
     def step(s, dt, wind=(0., 0, 0), held=(), at=None, solids=(), sub=16, it=6, apart=.7, air=.8, g=9.81):
         """One frame. wind: m/s, one vector, one for each face, or a function of places (move.wind gives the gusts). held: points a peg, a pole or a hand carries, at: where to.
-        solids: functions p -> p that push points out (act.capsule, act.floor, act.bucket). apart: how near two parts of it may come, in cells (0: may pass through itself, quicker)."""
+        solids: functions p -> p that push points out (act.capsule, act.floor, act.bucket); one that MOVES returns (p, how far it moved in this sub-step at each point). apart: how near two parts of it may come, in cells (0: may pass through itself, quicker)."""
         n, h, held = len(s.p), dt / sub, np.asarray(held, int)
         lump = s.area * (s.kg + .10)                                                                   # the air it drags along weighs too: that is why cloth never falls like a stone
         inv, fall = 1 / np.maximum(lump, 1e-9), s.kg / (s.kg + .10) * g
@@ -135,8 +135,10 @@ class Sheet:
                         np.add.at(X, P[m, 1], c * y)
             for f_ in solids:
                 x = f_(p)
+                x, u = x if isinstance(x, tuple) else (x, None)
                 hit = np.linalg.norm(x - p, axis=1) > 1e-9
-                s.q[hit] = x[hit] - (p[hit] - s.q[hit]) * .35                                          # touching costs speed
+                go = 0. if u is None else u[hit]
+                s.q[hit] = x[hit] - go - (p[hit] - s.q[hit] - go) * .35                                # touching costs speed, measured against what it touches: against the ground, a runner's skirt is torn backwards by every step
                 p[hit] = x[hit]
             p[held] = a0 + (a1 - a0) * (k + 1) / sub
         return s.p

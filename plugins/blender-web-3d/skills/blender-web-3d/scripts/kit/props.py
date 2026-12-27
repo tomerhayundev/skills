@@ -955,8 +955,7 @@ def watch(case=(0.80, 0.80, 0.80), dial="#16263a", strap="#6b4329", r=0.020, bra
     m.set(cc.inputs[1], m.f("MULTIPLY", m.f("SINE", an), 150.0))
     ray = m.noise(cc.outputs[0], 1.0, 2)
     c = bm.srgb(dial)
-    tan = m.n("Tangent", direction_type="RADIAL", axis="Z")
-    dm = m.done(m.bsdf(m.mix(ray, tuple(x * 2.4 for x in c), tuple(min(1, x * 5.0) for x in c)), 0.34, m.bump(ray, 0.000004, 0.5), Metallic=0.6, Anisotropic=0.7, Tangent=tan.outputs[0], Anisotropic_Rotation=0.25))
+    dm = m.done(m.bsdf(m.mix(ray, tuple(x * 2.4 for x in c), tuple(min(1, x * 5.0) for x in c)), 0.34, m.bump(ray, 0.000004, 0.5), Metallic=0.6, Anisotropic=0.7, Tangent=shade.hairlines(m), Anisotropic_Rotation=0.25))
     dia = lathe("Dial", [(0, zd), (r - 0.0031, zd)], dm)
     cry = lathe("Crystal", [(0, zd + 0.0034), (r * 0.5, zd + 0.0031), (r - 0.0040, zd + 0.0025), (r - 0.0031, zd + 0.0020), (r - 0.0031, zd + 0.0010), (r - 0.0042, zd + 0.0013), (r * 0.5, zd + 0.0021), (0, zd + 0.0024)], shade.glass("Sapphire", ior=1.22, smears=0.0)  # a coated crystal hides itself: the bare 1.76 shows only the lights
                  )

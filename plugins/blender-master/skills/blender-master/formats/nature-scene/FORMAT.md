@@ -12,8 +12,9 @@ Status: full
 ## Fits when
 
 The place in nature is the subject. Not when a product stands in it to be sold (product in a place). These builders
-work close to the ground and in front of it (leaves to boulders, dunes and a line of firs behind); wide mountain
-landscapes, skies full of clouds are outside what is ready here: say so. An animal that acts: living subject.
+work close to the ground and in front of it (leaves to boulders, dunes and a line of firs behind). Trees, roots and ivy are grown with `kit.grow`, hills and
+valleys out to the horizon worn by water with `kit.land` ([nature](../../experts/environment/nature.md), `scripts/examples/lone_tree.py`).
+Skies full of clouds, and breakers that curl over on rocks, are outside what is ready here: say so. An animal that acts: living subject.
 
 ## Brief
 

@@ -80,3 +80,79 @@ def over(outline, photo, ours, mask, to_mask, out, size=900):
     share = (A & M).sum() / max((A | M).sum(), 1)
     print(f"likeness.over: {share:.0%} in common" + ("" if share > .88 else "   MEND: red is missing, blue is too much"))
     return share
+
+
+def _along(line, n=60):
+    p = np.asarray(line, float)
+    s = np.r_[0, np.cumsum(np.linalg.norm(np.diff(p, axis=0), axis=1))]
+    t = np.linspace(0, s[-1], n)
+    return np.stack([np.interp(t, s, p[:, k]) for k in (0, 1)], 1), s[-1]
+
+
+def lines(photo, ours, drawn, whole, out=None, most=.025, picture=None, say=True):
+    """The lines INSIDE the outline: upper and lower lid, mouth, wing of the nose, hairline, edge of a muscle, a seam, a panel gap. A face can have every length right and be somebody else, because it is these that people know each other by.
+    photo, ours: the named places, for the fit (corners of the eyes, tip of the nose, chin: places that do not move with the expression). drawn: {name: (line in the photo, the same line on yours as `seen` gives it)}, from the same end, five or more points each.
+    whole: (from, to) in photo, as in `compare`. most: .025 of it for a face, .05 for a body. Says for each line where it lies wrong, whether it is too long or short, and whether it is bent too much or too little; saves both drawn over each other (photo red, yours blue; picture: the photo's file, underneath)."""
+    to, _ = fit(photo, ours)
+    size = float(np.linalg.norm(np.subtract(photo[whole[0]], photo[whole[1]])))
+    ok, pairs = True, []
+    for k, (a, b) in drawn.items():
+        A, la = _along(a)
+        B, lb = _along(to(np.asarray(b, float)))
+        if np.linalg.norm(A - B, axis=1).mean() > np.linalg.norm(A - B[::-1], axis=1).mean() * 1.5:
+            B = B[::-1]
+        pairs.append((A, B))
+        off = B - A
+        mean = off.mean(0) / size
+        far = np.linalg.norm(off, axis=1).mean() / size
+        bow = lambda X: np.cross(np.r_[X[-1] - X[0], 0], np.c_[X - X[0], 0 * X[:, 0]])[:, 2] / max(np.linalg.norm(X[-1] - X[0]), 1e-9) / size
+        ba, bb = (q[np.abs(q).argmax()] for q in (bow(A), bow(B)))
+        turn = np.degrees(np.angle(((B[-1] - B[0]) @ (1, 1j)) / ((A[-1] - A[0]) @ (1, 1j))))
+        bad, word = far > most, []
+        if abs(mean[0]) > most / 2:
+            word.append(f"move it {abs(mean[0]):.3f} {'left' if mean[0] > 0 else 'right'}")
+        if abs(mean[1]) > most / 2:
+            word.append(f"move it {abs(mean[1]):.3f} {'up' if mean[1] > 0 else 'down'}")
+        if abs(lb / la - 1) > .12:
+            word.append(f"{'shorter' if lb > la else 'longer'}, x {la / lb:.2f}")
+        if abs(turn) > 5:
+            word.append(f"turn it {abs(turn):.0f} degrees {'back' if turn > 0 else 'on'} (against the clock is back)")
+        if abs(bb - ba) > most / 2:
+            word.append(f"its bow is {bb:+.3f}, should be {ba:+.3f}")
+        bad |= any("bow" in w for w in word) or abs(turn) > 10
+        ok &= not bad
+        if say:
+            print(f"  {k:18s} {far:.3f} of the whole off" + ("   MEND: " + "; ".join(word) if bad else ""))
+    if out:
+        from PIL import Image, ImageDraw
+        every = np.concatenate([q for p in pairs for q in p])
+        if picture:
+            im = Image.open(picture).convert("RGB")
+            z, o = im.width / 100, np.zeros(2)                                             # places are per cent of the picture's width
+        else:
+            o = every.min(0) - .08 * size
+            z = 900 / max(np.ptp(every[:, 0]) + .16 * size, 1e-9)
+            im = Image.new("RGB", (900, int((np.ptp(every[:, 1]) + .16 * size) * z)), (245, 245, 245))
+        pen = ImageDraw.Draw(im)
+        for A, B in pairs:
+            for X, c in ((A, (215, 60, 50)), (B, (50, 100, 215))):
+                pen.line([tuple(q) for q in (X - o) * z], fill=c, width=max(2, im.width // 300))
+        im.save(out, quality=92)
+    if say:
+        print("likeness.lines:", "PASS" if ok else "FAIL")
+    return ok
+
+
+def shadow(v, f, eye, aim, wide=700, up=(0, 0, 1)):
+    """Your mesh as a black shape from one side, for `over`: returns (mask, to_mask). `likeness.over(outline, photo, seen(places, eye, aim), *likeness.shadow(v, f, eye, aim), "over.jpg")`"""
+    from PIL import Image, ImageDraw
+    p = seen({"v": v}, eye, aim, up)["v"]
+    lo, hi = p.min(0), p.max(0)
+    edge = .06 * (hi - lo).max()
+    z = wide / (hi[0] - lo[0] + 2 * edge)
+    to = lambda x: (np.asarray(x, float) - lo + edge) * z
+    im = Image.new("L", (wide, int((hi[1] - lo[1] + 2 * edge) * z) + 1))
+    pen, q = ImageDraw.Draw(im), to(p)
+    for t in q[np.asarray(f)].reshape(len(f), -1).tolist():
+        pen.polygon(t, fill=1, outline=1)
+    return np.asarray(im) > 0, to

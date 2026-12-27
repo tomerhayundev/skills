@@ -9,14 +9,16 @@ and an anime fighter all have a structure, eyes, light, joints and weight. Study
 | a whole body, any pose | [anatomy](anatomy.md) |
 | a face closer than the whole body | [face](face.md) and [eyes](eyes.md) |
 | a mouth that opens: a bite, speech, a shout | [mouth](mouth.md) |
+| a face that shows a feeling: a smile, anger, doubt, a reaction | [expression](expression.md), then [mouth](mouth.md) and [eyes](eyes.md) |
 | bare skin seen close | [skin](skin.md) |
+| clothes, a cape, a skirt, anything worn | [clothes](clothes.md) |
 | hair, fur, beard, lashes, feathers' down | [hair](hair.md) |
 | a hand or anything that grips, touches, lets go | [hands](hands.md) |
 | anything that moves | [acting](acting.md) |
 | a close-up that lives: a head that looks, blinks, shakes itself | [acting](acting.md), the part on a face alone in the frame; [eyes](eyes.md) |
 | a thing that acts as if alive | [acting](acting.md); how it is built and what it can do is in [machine](../motion/machine.md), hops and landings in [travel](../motion/travel.md) |
 
-**Order**: references, bones, flesh, face, skin, hair, one good still; then acting, hands and contact, face in motion; then the film.
+**Order**: references; the rig, face and hands included; the whole movement on the bare rig; the mass over it, in grey, through every state the film asks for; then face, skin and hair to one good still; then the film.
 A layer is not started while a viewer can point at the one below it.
 
 **Build the range, not the pose.** List every state the film asks of each moving part (mouth shut to wide, hand flat to fist, lid open to shut, knee straight to folded, wing in and out)

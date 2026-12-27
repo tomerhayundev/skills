@@ -67,6 +67,9 @@ is a reason to go bright.
 
 - **Cut on movement.** Both sides of a cut travel the same way on screen; a cut from still to still feels like slides.
 - **Leave before it is over.** Cut away while the thing still happens: while it still pours, falls, turns, closes. A shot that waits for the last drop and then for the stillness after it makes the film stop, at every cut anew. The same at the other end: come in when it is already going. So write beside every shot when its action begins and ends, and put both cuts inside; if a shot needs more time to be read, slow the action down or begin it earlier, do not add rest at the end. Only the film's last picture may come to rest, and an ending that is the point (it clicks shut, it lands) may be seen, for a few frames, no more. `python scripts/dead_ends.py draft.mp4` measures it on the draft: where the action runs in every shot, and which shot still stands there after it. Run it before the long render.
+- **The pace goes on over the cut.** What the eye rides on is how fast the picture changes, whatever changes it: the thing, the light, the camera. A quick sweep that is cut to a nearly still shot is a jolt even when both
+  shots are good, and trimming the tail does not mend it. Begin the first shot in the middle of its movement and run it slower, at the second one's pace, or let one movement (a light, a turn, a fall) run on through both.
+  Slow into fast is a start and can be wanted; fast into slow needs a reason (a blow, a stop, silence). `scripts/dead_ends.py` measures both sides of every cut.
 - **Change the angle and the distance together**: 35 degrees and 1.5 times the size, or 60 degrees. A cut to a near-same camera looks
   chopped, not chosen; one long move with no cut and no event is dull. Measure every cut before rendering.
 - **When a film goes from a studio to a real place** (one structure among many, not the usual one): change the set while only the product fills the frame.
@@ -126,6 +129,8 @@ a fast, stylised, animated or impossible-camera film has its own numbers, and a 
 | Start and stop | 86% of the moving shots are already moving at the cut in and still moving at the cut out | `drift` for every shot cut at both ends. `smooth` and `settle` only for a last shot that must come to rest. |
 | Shot length | mean 2.3 s, median 1.7 s; the last real shot is the longest or close to it | 8 to 15 s: first about 2.5 to 3 s, middle 2.2 to 2.5, last 2.8 to 4. |
 | A person standing with a camera | 0.13 to 0.35 degrees of sway, nearly all below 0.5 Hz | `hand=1` is about 0.12 degrees, `.35` cannot be seen (a tripod with a little life). A held look starts at 1.3. |
+
+**One thing goes from here to there** (a throw, a pour, a pass): when the event is where it lands, frame the start and the goal together from the first frame of the shot and leave the camera still. A pan along with it pulls the eye off the act; in the case that taught this the viewer rejected it. Follow it only when the way itself is the show (a long flight, a chase), or when the user asks.
 
 **Leave a detail by cutting, not by travelling.** A big change of size belongs to the cut; inside a shot the camera hardly moves.
 At table scale the travel is tiny: about 7 mm for a macro shot of 2.5 s and 45 mm for a dish of 24 cm.

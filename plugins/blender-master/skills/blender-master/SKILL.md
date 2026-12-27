@@ -12,7 +12,7 @@ specialists; "specialist" comments become their text. -->
 
 # Blender master
 
-This is version 0.7.0 of the skill. Asked which version is loaded, answer with this line: an installed copy
+This is version 0.7.1 of the skill. Asked which version is loaded, answer with this line: an installed copy
 changes only when it is updated.
 <!-- /master-only -->
 <!-- specialist
@@ -49,13 +49,14 @@ job with no row here (a 3D logo, a material study) follows the steps below as th
 |---|---|
 | One studio picture of a product | [product still](formats/product-still/FORMAT.md) |
 | A product in a place: table, window, door, outdoors | [product in a place](formats/product-scene/FORMAT.md) |
-| A launch, teaser or reveal clip | [product reveal](formats/product-reveal/FORMAT.md) |
+| A launch, teaser, promo or reveal clip of one product | [product reveal](formats/product-reveal/FORMAT.md) |
 | A turntable, loop, showcase, exploded or cutaway view | [turntable and loop](formats/turntable-loop/FORMAT.md) |
 | A film with a story, several beats | [cinematic film](formats/cinematic-film/FORMAT.md) |
 | A room or furniture | [interior](formats/interior/FORMAT.md) |
 | Nature: forest, meadow, landscape, weather | [nature scene](formats/nature-scene/FORMAT.md) |
+| Something people built, standing somewhere: a shed, a stall, a boat, a bridge, a house front | [nature scene](formats/nature-scene/FORMAT.md) for the place (a street: [outdoor](experts/environment/outdoor.md)), [product build](experts/product/build.md) for how its parts meet |
 | A 3D file: GLB, glTF, STL, FBX, asset clean-up | [web and print 3D](formats/web-3d/FORMAT.md) |
-| An animal, a person, a creature or a mascot that acts, whole or as a close-up of its face; a thing that acts as if alive (a lamp, a chair, a car with a mood); a drawn hero, with [style](experts/style.md); somebody who rides, drives or steers something | [living subject](formats/living-subject/FORMAT.md) |
+| An animal, a person, a creature or a mascot that acts, whole or as a close-up of its face or its hands at work; a thing that acts as if alive (a lamp, a chair, a car with a mood); a drawn hero, with [style](experts/style.md); somebody who rides, drives or steers something | [living subject](formats/living-subject/FORMAT.md) |
 | Movement is the subject and nobody acts: washing in the wind, a mill, a vehicle with nobody seen on it, a pour, falling things | [cinematic film](formats/cinematic-film/FORMAT.md) for the cut, [movement](experts/motion/README.md) for the thing |
 | Previs or passes for an image or video model | [AI passes](formats/ai-passes/FORMAT.md) |
 | A finished .blend to render as it is | [render a file](formats/render-file/FORMAT.md) |
@@ -102,6 +103,10 @@ clip longer than a few seconds, list the beats with times. The structure, openin
 last film made or from an example in these files. **What the user asked for in so many words beats every number, table and
 recipe in this skill** (a late reveal, one take, a white room, equal cuts); keep the rule only where breaking it would make the picture fail,
 and say so. Show the brief in five lines and go on.
+
+**Then write down how you would know that it is bad**, before you build: five to eight ways this job goes wrong, a check for each, its right value
+and where that value comes from ([self-check](references/self-check.md), `kit/ledger.py`). Measure every version with all of them, next to the
+version before and the best so far. A fault the user finds becomes a new check that fails on the version they saw.
 
 ## Step 2: assets, library first
 
@@ -204,9 +209,10 @@ clay, normal or mask passes or a grey-box previs for one, gets the AI passes job
 
 ## Step 8: check, label, hand over
 
-Before saying done ([critique](references/critique.md)): run `bm.qa(objs)` on every model you made or imported
+Before saying done: the table from Step 1 has no failing line and nothing left unmeasured, and you have named the worst faults yourself
+([self-check](references/self-check.md), "The gate"; [critique](references/critique.md)). Run `bm.qa(objs)` on every model you made or imported
 (floating, open or inside-out meshes, empty slots, missing textures, data maps tagged as colour) and fix its
-errors; for a GLB, run `scripts/check_glb.py` on the delivered file (size in MB and metres, origin, textures,
+errors; for a GLB, run `scripts/check_glb.py` on the delivered file (size in MB and metres, origin, textures, number of parts, backs of faces,
 four views); look at every final still and the clip's contact sheet yourself, at the size it will be seen and at 1:1
 on thin details; `bm.check()` flags black, dark, blown, magenta (missing texture) frames and colour casts, but your
 eyes decide. A long session drifts: if colours go wrong while you feel done, stop and re-check from a fresh read. Check every cut and camera hand-off frame. Then hand over the files with one line each,
@@ -232,9 +238,11 @@ the `note.json`, the `.blend`, the render time, and your honest weakest part. If
 | "Denoise harder, it's still noisy" | Over-denoised stills read as fake mush. More samples or a lower noise threshold. |
 | "A cinematic camera move, please" | Brief the camera like an operator: path, target, cuts with times, speed changes. |
 | "The script ran, so it rendered" | A clean exit can still write a magenta or black frame. Open it. |
+| "The film is written, I send it" | Play the very file you send, from end to end. A right length and size say nothing: `scripts/encode.py` decodes it and counts its frames; do the same for a film any other tool wrote. Never two runs on one name. |
 | "I'll send it and mention what is weak" | Fix it first. Only a render you would accept as a photo goes out. |
 | "Sun from behind the camera, everything lit" | Flat, and every shadow hides behind its object. Light from the side so the product's shadow shows ([build](references/build.md), Daylight). |
 | "A few clipped pixels on a white product" | Reads as burnt white. `bm.clipped` on the product must say 0. |
 | "f/2.8 makes it look premium" | On a product in place it reads as a miniature. f/5.6-8. |
 | "An AI pass will polish it" | It changes it. The render itself has to be good enough. |
 | "Wood (or white, or brass) will look nice around it" | The surround is the user's taste: offer two or three, and make the product contrast with it. |
+| "The user will tell me if something is off" | You measure and look first. What they had to point out becomes a check that would have caught it ([self-check](references/self-check.md)). |

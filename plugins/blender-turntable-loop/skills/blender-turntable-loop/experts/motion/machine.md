@@ -55,7 +55,7 @@ A robot that thinks, looks and decides is a [character](../character/acting.md) 
 - `move.beside` with the working end tracked in footage: speed, and how long the pauses are.
 - The film's camera sees the working end at the key moment. A bite below the ground or a dump behind the boom did not happen for the viewer: move the camera or the work.
 - A cylinder never gets longer than about 1.75 times its shortest, a linkage keeps its bars to a millimetre, and there is no swing while the tool is in the ground: three prints, as in the example.
-- `move.audit(..., alive=False)`: jumps, flips, joint stops, sliding contacts. A machine may stand still; it may not teleport.
+- `move.audit(..., alive=False)` for a machine that only runs its programme: jumps, flips, joint stops, sliding contacts. It may stand still; it may not teleport. One that notices, doubts or decides is judged as a being (`alive=True`, with `holds=` for the stops it makes on purpose).
 - Every hinge pin stays in its hole on all frames: distance between the two halves of each joint, printed, under .1 mm at scale.
 - Rods and hoses keep their length.
 - Speed of the working end beside the real machine's data sheet or footage.

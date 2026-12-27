@@ -9,10 +9,16 @@ Direction on every part of the body, length, density, how many coats, where it p
 - **Colour by strand**: darker roots, lighter tips, tone varying by lock and by hair.
 - Order of size: some 5 strands a square millimetre on a cat-sized body; 800,000 in all still renders on a 10 GB card.
 - **Bare skin to hair has no border.** Down covers the bare part and grows longer over a zone. Make one smooth number, "how far into the coat", and let length, density, lean, hair colour, root colour and skin colour all ride on it. A threshold on any one reads as a wig.
+- **The skin under a coat is a shadow, never flesh.** Where a limb lifts (armpit, groin, the fold of the neck) the hairs part and the skin shows. Give it a dark, nearly grey tone taken from the hairs that grow there, without light passing through it; the pink of the face, or even the warm tone of the roots, shines out as a wound. Look at the pose with the arms highest.
 - **Two colours meet** by mixing hair by hair over a wide band, many of them two-toned. A soft change on every hair at once reads as spray paint.
 - **Light**: a small sun from the side or behind and a weak sky, so hairs shadow hairs. Light from everywhere wipes the strands out.
 
+- **Short hair that all lies flat one way mirrors the sun as one sheet**, and a furry crown reads as bald although the hairs are all there (800 a square centimetre in the case that taught this). Count the hairs before you add any; then make them a quarter longer, lift the tips 1 to 3 mm off the skin and let each lean its own way.
+- **Look at the coat from every side the film will show**, at the widest turn of the head. A grey test shows no bald crown and no gap behind an ear; a coat grown for the front has both.
 - **Skin under a coat is dark**: give it a deep tone of the hair that grows on it, never the bare skin's own colour. Wherever hair parts (a bent knee, an armpit, a stretched throat) one should look into depth; a pale patch reads as a bald spot.
+
+**Wet** is another coat, not a glossy one: hairs join into pointed locks with skin showing between them (`clump` far up, count of free strands far down), they lie flat along the body, the colour goes darker and deeper, each lock has one sharp highlight, the outline shrinks to the body underneath, and drops hang from the lowest tips.
+Half wet is patches of both. Shaken, `move.shake` gives the roll and `waves.flung` the water: drops leave the tips along the way they were moving, most of them in the first swings; afterwards the coat stands in spikes, still damp.
 
 ## In motion
 `flesh.Coat` does what this part asks: each strand is rooted in a square of the skin and laid anew on every frame from the skin's own direction and curve; `kit/skinned.py` gives it to Blender with its speeds.

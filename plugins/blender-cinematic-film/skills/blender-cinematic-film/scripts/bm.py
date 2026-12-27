@@ -600,6 +600,33 @@ def export_glb(objs, path, tex="JPEG", quality=88, max_tex=None, draco=False):
     return round(os.path.getsize(path) / 1e6, 2)
 
 
+def solids(ob, boxes):
+    """The simple shapes that stop a body in a game: boxes = [((x0, y0, z0), (x1, y1, z1)), ...] in metres, in the scene's own axes, few and convex, a little inside what the eye sees; doorways stay free. Named
+    UCX_<name of ob>_00, _01, ... which Unreal's FBX import takes as the collision of that model; for Godot rename them to end in -convcolonly; elsewhere assign them by hand. Hidden in renders."""
+    out = []
+    for i, (a, b) in enumerate(boxes):
+        (x0, x1), (y0, y1), (z0, z1) = (sorted(q) for q in zip(a, b))
+        v = [(x, y, z) for z in (z0, z1) for x, y in ((x0, y0), (x1, y0), (x1, y1), (x0, y1))]
+        me = bpy.data.meshes.new(f"UCX_{ob.name}_{i:02d}")
+        me.from_pydata(v, [], [(3, 2, 1, 0), (4, 5, 6, 7), (0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7)])
+        o = bpy.data.objects.new(me.name, me)
+        bpy.context.scene.collection.objects.link(o)
+        o.hide_render, o.display_type = True, "WIRE"
+        out.append(o)
+    return out
+
+
+def export_fbx(objs, path):
+    """An FBX of these objects (still ones, with their `solids`) for a game engine: modifiers applied, true size, no animation. Prefer GLB where the engine takes it: it carries materials and pictures; FBX brings only plain
+    colours and names. Read it back with scripts/check_glb.py, then measure it once more inside the engine. Returns its size in MB."""
+    for o in bpy.context.scene.objects:
+        o.select_set(o in objs)
+    os.makedirs(os.path.dirname(os.path.abspath(path)) or ".", exist_ok=True)
+    bpy.ops.export_scene.fbx(filepath=os.path.abspath(path), use_selection=True, object_types={"MESH", "EMPTY"}, apply_unit_scale=True, apply_scale_options="FBX_SCALE_NONE", axis_forward="-Z", axis_up="Y",
+                             use_mesh_modifiers=True, mesh_smooth_type="FACE", colors_type="LINEAR", add_leaf_bones=False, bake_anim=False)
+    return round(os.path.getsize(path) / 1e6, 2)
+
+
 # ---------------------------------------------------------------------------------------------------------------
 # Shapes and finishing
 
@@ -1613,9 +1640,79 @@ def light_link(light, only=None, exclude=None):
 # QA gate (numbers before "done")
 
 
+def _inside_out(me, weld=False):
+    """(closed parts, open parts) whose faces look inwards, and how many loose parts there are. Each part by itself: in one object of a thousand
+    timbers the volume of the whole says nothing. A closed part inside another closed one is a hollow, and right that way."""
+    import numpy as np
+    from mathutils import Vector
+    from mathutils.bvhtree import BVHTree
+
+    nv, nl = len(me.vertices), len(me.loops)
+    if not nl:
+        return 0, 0, 0
+    P = np.empty(nv * 3)
+    me.vertices.foreach_get("co", P)
+    P = P.reshape(-1, 3)
+    LV, first, many = np.empty(nl, int), np.empty(len(me.polygons), int), np.empty(len(me.polygons), int)
+    me.loops.foreach_get("vertex_index", LV)
+    me.polygons.foreach_get("loop_start", first)
+    me.polygons.foreach_get("loop_total", many)
+    same = np.arange(nv)
+    if weld:                                                                             # a file read back has its points split at every seam
+        same = np.unique(np.round(P / max(np.ptp(P, axis=0).max(), 1e-9) * 1e6).astype(np.int64), axis=0, return_inverse=True)[1].reshape(-1)
+    nxt = np.arange(nl) + 1
+    nxt[first + many - 1] = first
+    a, c = same[LV], same[LV[nxt]]
+    lab = np.arange(nv)
+    while True:                                                                          # the smallest number spreads through each part
+        low = np.minimum(lab[a], lab[c])
+        new = lab.copy()
+        np.minimum.at(new, a, low)
+        np.minimum.at(new, c, low)
+        new = new[new]
+        if (new == lab).all():
+            break
+        lab = new
+    key, times = np.unique(np.sort(np.c_[a, c], 1), axis=0, return_counts=True)
+    name, part = np.unique(lab[a], return_inverse=True)
+    k = len(name)
+    is_open = np.zeros(k, bool)
+    is_open[np.searchsorted(name, lab[key[times == 1][:, 0]])] = True
+    me.calc_loop_triangles()
+    T = np.empty(len(me.loop_triangles) * 3, int)
+    me.loop_triangles.foreach_get("loops", T)
+    T = T.reshape(-1, 3)
+    of = part[T[:, 0]]
+    mid = np.stack([np.bincount(part, P[LV, i], k) for i in range(3)], 1) / np.bincount(part, minlength=k)[:, None]
+    q = P[LV[T]] - mid[of][:, None]
+    vol = np.bincount(of, (q[:, 0] * np.cross(q[:, 1], q[:, 2])).sum(1) / 6, k)
+    area = np.bincount(of, np.linalg.norm(np.cross(q[:, 1] - q[:, 0], q[:, 2] - q[:, 0]), axis=1) / 2, k)
+    bad = vol < -.004 * area ** 1.5                                                      # a flat or nearly flat sheet has no inside
+    shut, solid = 0, None
+    for i in np.flatnonzero(bad & ~is_open):
+        if solid is None:
+            lo_, hi_ = np.full((k, 3), np.inf), np.full((k, 3), -np.inf)
+            np.minimum.at(lo_, part, P[LV])
+            np.maximum.at(hi_, part, P[LV])
+            solid = True
+        p, hollow = P[LV[T[of == i][0, 0]]], False
+        for j in np.flatnonzero(~is_open & ~bad & (lo_ < lo_[i]).all(1) & (hi_ > hi_[i]).all(1)):
+            tri = P[LV[T[of == j]]]
+            tree = BVHTree.FromPolygons([Vector(x) for x in tri.reshape(-1, 3)], [(3 * n, 3 * n + 1, 3 * n + 2) for n in range(len(tri))])
+            at, ray, hits = Vector(p), Vector((.5377, .2113, .8163)), 0
+            while hits < 1000:
+                h = tree.ray_cast(at, ray)[0]
+                if h is None:
+                    break
+                hits, at = hits + 1, h + ray * 1e-5 * float((hi_[j] - lo_[j]).max())
+            hollow |= hits % 2 == 1
+        shut += not hollow
+    return int(shut), int((bad & is_open).sum()), k
+
+
 def qa(objs, floor_z=0.0, tol=0.002, round_trip=False, hangs=False):
     """Checks a delivered or imported model in numbers: on the floor or floating, unapplied or negative scale,
-    open or non-manifold edges, inside-out parts, empty material slots, data maps tagged as colour, missing
+    open or non-manifold edges, inside-out parts (each loose part by itself), empty material slots, data maps tagged as colour, missing
     texture files, triangle count. Returns {"pass": bool, "errors": [...], "warnings": [...], "stats": {...}}.
     Fix every error, explain every accepted warning, then look at it. round_trip=True for a file read back from
     GLB or FBX: those split vertices at every UV and normal seam, so open edges are counted, not warned about;
@@ -1649,12 +1746,11 @@ def qa(objs, floor_z=0.0, tol=0.002, round_trip=False, hangs=False):
             stats["seam_splits"] += open_  # an imported GLB/FBX splits vertices at UV and normal seams
         elif open_:
             warns.append(f"{o.name}: {open_} open (boundary) edges: fine for a shell, not for printing or glass")
-        try:
-            vol = b.calc_volume(signed=True)
-            if open_ == 0 and vol < 0:
-                errors.append(f"{o.name}: inside out (normals point in)")
-        except Exception:
-            pass
+        shut, ajar, parts = _inside_out(me, weld=round_trip)
+        if shut:
+            errors.append(f"{o.name}: {shut} of {parts} loose parts inside out (normals point in): looks right in Blender, hollow in a browser, an engine or a printer")
+        if ajar:
+            warns.append(f"{o.name}: {ajar} of {parts} loose parts are open and seem inside out: right for a room seen from within, wrong for a thing seen from outside")
         b.free()
         o.evaluated_get(dg).to_mesh_clear()
         for i, slot in enumerate(o.material_slots):
@@ -1679,6 +1775,93 @@ def qa(objs, floor_z=0.0, tol=0.002, round_trip=False, hangs=False):
         (errors if low > floor_z else warns).append(f"lowest point at z={low:.4f}, floor at {floor_z}: "
                                                     + ("floats" if low > floor_z else "sinks into the floor"))
     return {"pass": not errors, "errors": errors, "warnings": warns, "stats": stats}
+
+
+def count(objs):
+    """{"faces", "tris", "parts"} of these objects with their modifiers: take it before a clean-up, a join or an export and again after, and ask of the file read back the same (`check_glb.py --parts N`).
+    A repair tool may take faces away without a word: Mesh.validate() drops every face that names one point twice, prints nothing and only returns True."""
+    dg, out = bpy.context.evaluated_depsgraph_get(), {"faces": 0, "tris": 0, "parts": 0}
+    for o in objs:
+        if o.type == "MESH":
+            me = o.evaluated_get(dg).to_mesh()
+            me.calc_loop_triangles()
+            out["faces"] += len(me.polygons)
+            out["tris"] += len(me.loop_triangles)
+            out["parts"] += _inside_out(me, weld=True)[2]
+            o.evaluated_get(dg).to_mesh_clear()
+    return out
+
+
+def _flat_picture(path, mat):
+    """The scene in one flat material, one clean sample per pixel, everything as it was afterwards. Returns the picture (height, width, 4), sRGB 0 to 1, top row first."""
+    import numpy as np
+
+    sc = bpy.context.scene
+    keep = (sc.render.engine, sc.render.filter_size, sc.render.use_motion_blur, sc.render.film_transparent)
+    sc.render.engine, sc.render.use_motion_blur = "CYCLES", False
+    cy = {k: getattr(sc.cycles, k) for k in ("samples", "use_denoising", "use_adaptive_sampling", "pixel_filter_type", "filter_width", "max_bounces")}
+    for k, v in dict(samples=1, use_denoising=False, use_adaptive_sampling=False, pixel_filter_type="BOX", filter_width=.01, max_bounces=0).items():
+        setattr(sc.cycles, k, v)
+    try:
+        with _Pass(mat):
+            render_still(path)
+    finally:
+        for k, v in cy.items():
+            setattr(sc.cycles, k, v)
+        sc.render.engine, sc.render.filter_size, sc.render.use_motion_blur, sc.render.film_transparent = keep
+    img = bpy.data.images.load(path, check_existing=False)
+    px = np.empty(img.size[0] * img.size[1] * 4, np.float32)
+    img.pixels.foreach_get(px)
+    px = px.reshape(img.size[1], img.size[0], 4)[::-1].copy()
+    bpy.data.images.remove(img)
+    return px
+
+
+def back_faces(path):
+    """The picture as a browser, a game engine or a printer sees the model: fronts grey, the back of every face glowing red. Blender draws both sides and hides this fault. Any red on a thing seen from
+    outside is a hole for them: turn those faces, or give a sheet its real thickness. Uses the scene's camera; look from several sides. Returns the share of the model's pixels that are red."""
+
+    def build(nt, em):
+        g, lw, mx = nt.nodes.new("ShaderNodeNewGeometry"), nt.nodes.new("ShaderNodeLayerWeight"), nt.nodes.new("ShaderNodeMix")
+        mx.data_type = "RGBA"
+        mx.inputs[6].default_value, mx.inputs[7].default_value = (.45, .45, .45, 1), (.08, .08, .08, 1)
+        nt.links.new(lw.outputs["Facing"], mx.inputs[0])
+        rd = nt.nodes.new("ShaderNodeMix")
+        rd.data_type = "RGBA"
+        nt.links.new(g.outputs["Backfacing"], rd.inputs[0])
+        nt.links.new(mx.outputs[2], rd.inputs[6])
+        rd.inputs[7].default_value = (1, 0, 0, 1)
+        nt.links.new(rd.outputs[2], em.inputs["Color"])
+
+    m = _emit_material("Back faces", build)
+    px = _flat_picture(path, m)
+    bpy.data.materials.remove(m)
+    red, grey = ((px[..., 0] > .8) & (px[..., 1] < .2)).sum(), (px[..., 1] > .2).sum()
+    return round(float(red / max(1, red + grey)), 4)
+
+
+def part_masks(objs, path):
+    """Which pixels of the scene's camera show which object: {name: mask (height, width)}, for `proof.alike` and `proof.materials`. At most 200 objects; whatever else is in the scene hides them as in the picture. Writes the
+    coloured map to path, to look at."""
+    import numpy as np
+
+    lv = (.0, .2, .4, .6, .8, 1.)
+    codes = [(r, g, b) for r in lv for g in lv for b in lv][1:]
+    if len(objs) > len(codes):
+        raise ValueError(f"part_masks: {len(objs)} objects, at most {len(codes)}: give the neighbours you want to compare")
+    lin = [x / 12.92 if x <= .04045 else ((x + .055) / 1.055) ** 2.4 for x in lv]
+    keep = {o.name: tuple(o.color) for o in bpy.context.scene.objects}
+    for o in bpy.context.scene.objects:
+        o.color = (0, 0, 0, 1)
+    step = max(1, len(codes) // max(1, len(objs)))
+    for o, c in zip(objs, codes[::step]):
+        o.color = (*(lin[lv.index(v)] for v in c), 1)
+    m = _emit_material("Which part", lambda nt, em: nt.links.new(nt.nodes.new("ShaderNodeObjectInfo").outputs["Color"], em.inputs["Color"]))
+    px = _flat_picture(path, m)
+    bpy.data.materials.remove(m)
+    for n, c in keep.items():
+        bpy.data.objects[n].color = c
+    return {o.name: (np.abs(px[..., :3] - np.array(c)) < .06).all(-1) for o, c in zip(objs, codes[::step])}
 
 
 # ---------------------------------------------------------------------------------------------------------------

@@ -39,7 +39,7 @@ place, under one light plan. Say it in a sentence; if the sentence only names a 
   is filmed, and a different colour per piece. Dark front, light back, so the layers separate. Leaves in front of the centre fold away from the viewer, those behind toward them, or a page sticks out of the shut book.
 - **Crowd.** Place the picture first (a disc in rings, rays), then fill the rest with darts at a minimum distance. A colour that fades from grey to yellow reads as a swap; each one **folding and
   opening** in the new colour, a third of a second, spreading outward, reads as people choosing. Vary size, height, tilt and the coats beneath. Compute the whole crowd in one frame handler; keyframes for 600 objects are slow.
-- **Rain.** Streaks belong to the camera: a box of them between lens and street, stretched with the height. Without drops breaking on what they hit it is an overlay.
+- **Rain**: how it is built is in [outdoor](../environment/outdoor.md).
 - **Traffic, windows, crowds of lights** are one pattern in a material with a keyed offset, not objects.
 - **Steam** needs a low warm light behind it and a dark wall; one plume, from the thing that is hot.
 - **Growing push.** Real dominoes can knock over one about 1.5 times their size; 1.36 reads at once and gets from 4.5 cm to 1.3 m in twelve. Let the camera's distance and height grow with

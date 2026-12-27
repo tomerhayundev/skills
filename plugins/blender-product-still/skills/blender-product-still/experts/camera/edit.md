@@ -37,8 +37,14 @@ Starting numbers, not laws. Avoid three equal lengths in a row, except in a deli
 `encode.py frames --music bed.wav --cues cues.json`: cues are `[{"file", "frame", "gain", "lead"}]`. The hit goes on the cut frame; a
 material's own sound (a click, a pour) starts 8 frames before its picture (`lead`). The mix is levelled to -16 LUFS. Use sound the client owns or a
 licensed library, and write it in `note.json`.
+**What is seen to touch is heard, on that frame, as loud as it was hard.** `move.heard({"foot": soles, "cup": base}, fps, eye=camera)` reads the blows out of the movement itself and gives the cues; after a change in the movement ask it again,
+never move a sound by hand. Equal blows get different takes, far ones come later. A place has its own bed under it (air, leaves, a room), or every sound stands in a hole.
 
 ## Grade
 
 `finish.clip(folder)` once for the whole film. Then at most one step per act, changed only at a cut: `ev`, `cool`, `warm` of .02-.05.
 `halation=.1` puts the red rim of film round lamps against dark; 0 on white grounds.
+
+## When the act and its target do not fit in one large frame
+
+A throw and the bin, a kick and the goal: a frame wide enough for both makes the actor small, and the force is lost. Before going wide try, in this order: stand on the target's side, so that it is near and low in the picture and the actor faces the lens behind it; start tight on the actor and let the camera go with the thing, a tenth of a second late, keeping part of the actor in the picture; cut at the release. Actor at half the height of the frame or more at the moment of force.

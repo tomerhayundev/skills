@@ -26,6 +26,8 @@ degrees. Open the source only when a line here is not enough.
 - `uv_box(ob, size=1.0)` Box UVs at real size: 1 metre of surface = `size` UV units, each face projected along its main axis.
 - `bake(ob, folder, size=1024, samples=16, margin=8)` Bake whatever the object's materials do (procedural nodes, a graded or box-projected texture, several materials) into three image files on one fresh UV map: base colour (sRGB), roughness and normal (Non-Color, OpenGL like glTF), then give the object one image material that every tool can read.
 - `export_glb(objs, path, tex='JPEG', quality=88, max_tex=None, draco=False)` Write a GLB of these objects only, modifiers applied, Y-up.
+- `solids(ob, boxes)` The simple shapes that stop a body in a game: boxes = [((x0, y0, z0), (x1, y1, z1)), ...] in metres, in the scene's own axes, few and convex, a little inside what the eye sees; doorways stay free.
+- `export_fbx(objs, path)` An FBX of these objects (still ones, with their `solids`) for a game engine: modifiers applied, true size, no animation.
 - `bevel(ob, width=0.002, segments=3, angle=30)` Real edges catch light.
 - `smooth(ob, angle=30)` (no note)
 - `lathe(name, profile, steps=128, thickness=0.0, subdiv=1, mat=None)` A turned object (mug, cup, bowl, vase, bottle, lamp base) from its half profile: a list of (radius, height) points in metres from the bottom centre outwards and up, spun round Z.
@@ -67,7 +69,10 @@ degrees. Open the source only when a line here is not enough.
 - `wrap_label(ob, image_path, z0, height, body=None, turns=1.0, rotation_deg=0.0, label_rough=0.3)` Print a label image round a can, bottle or jar (an object turned round Z): the image wraps `turns` times round the body, from height z0 for `height` metres (object space); above and below it the body material shows (default brushed aluminium).
 - `handheld(cam, amount=0.3, speed=1.0)` Subtle handheld sway: noise on the camera's rotation (degrees-scale `amount`, 0.2-0.5 reads as a person, over 1 looks shaky).
 - `light_link(light, only=None, exclude=None)` Light only some objects (`only`) or everything but some (`exclude`): a rim that must not hit the backdrop, a strong key that washes out a glossy floor.
-- `qa(objs, floor_z=0.0, tol=0.002, round_trip=False, hangs=False)` Checks a delivered or imported model in numbers: on the floor or floating, unapplied or negative scale, open or non-manifold edges, inside-out parts, empty material slots, data maps tagged as colour, missing texture files, triangle count.
+- `qa(objs, floor_z=0.0, tol=0.002, round_trip=False, hangs=False)` Checks a delivered or imported model in numbers: on the floor or floating, unapplied or negative scale, open or non-manifold edges, inside-out parts (each loose part by itself), empty material slots, data maps tagged as colour, missing texture files, triangle count.
+- `count(objs)` {"faces", "tris", "parts"} of these objects with their modifiers: take it before a clean-up, a join or an export and again after, and ask of the file read back the same (`check_glb.py --parts N`).
+- `back_faces(path)` The picture as a browser, a game engine or a printer sees the model: fronts grey, the back of every face glowing red.
+- `part_masks(objs, path)` Which pixels of the scene's camera show which object: {name: mask (height, width)}, for `proof.alike` and `proof.materials`.
 - `check(path, data=False)` Numbers to read beside your own look at the picture: mean brightness, share of near-black and clipped pixels.
 - `save_blend(path, pack=False)` Save the scene.
 - `render_audit(animation=None)` Read an opened .blend the way a render artist would before pressing Render: engine and device, samples and noise, denoiser, colour view, size, frame range and rate, output, camera, missing files, hidden-but-rendering surprises.
@@ -409,9 +414,11 @@ degrees. Open the source only when a line here is not enough.
 - `Mat.done(self, surf, volume=None)` (no note)
 - `soft_touch(name, base='#26282b', rough=0.52)` Soft-touch or bead-blasted plastic, matte paint on a device: a fine even tooth, faint handling marks.
 - `gloss(name, base='#101114', rough=0.045, peel=0.35, dust=0.0)` Lacquer, piano black, car paint, gloss plastic: clean but not perfect.
+- `hairlines(m, way='round')` World direction of fine lines on a surface, for a shader's Tangent.
 - `metal(name, base=(0.8, 0.8, 0.81), rough=0.24, brushed=None, spun=False, tooth=0.0)` Metal.
 - `glass(name, tint=(1, 1, 1), density=0.0, ior=1.5, rough=0.0, smears=0.02, shadow=None, wave=0.0)` Clear or tinted glass with real walls.
 - `liquid(name, tint='#d98a2b', density=60.0, ior=1.36)` Perfume, whisky, tea, juice.
+- `depth_colour(at, colour)` Tint and density for `liquid` or `glass` from what is known: this linear colour is what is left of white light after `at` metres.
 - `cork(name, base='#b98b58')` Natural cork: pale body, long dark pits, warm flecks, no shine.
 - `water_drops(name='Drops')` (no note)
 - `marble(name, base='#e9e6e0', vein='#6d6a68', rough=0.16, scale=1.0)` Honed or polished marble: a few long veins that branch, cloudy body, light entering a little.
@@ -424,10 +431,11 @@ degrees. Open the source only when a line here is not enough.
 - `wet_road(name, wet=0.9, base='#3d3c3b')` The surface for sets.road, whose relief is real: stones a little paler than the binder, a water film on top.
 - `sand(name, base='#cdb089', grain=2600)` Beach or desert sand for close and middle distance; the ripples belong in the geometry, not here.
 - `wood(name, base='#a87b4f', dark=0.42, along='X', rough=0.46, coat=0.0, heart=(0.0, 0.11, -0.06))` Solid wood cut from a real log: growth rings round an axis (`heart`, metres off the board's centre), so the long face shows cathedrals, the end shows arcs, and both agree.
-- `weave(name, base='#cfc4b2', threads=900, rough=0.95, slub=0.5, sheen=0.25)` Linen, cotton or canvas on UVs in metres (kit.sets.cloth makes them): over-and-under threads, slubs, fuzz.
+- `weave(name, base='#cfc4b2', threads=900, rough=0.95, slub=0.5, sheen=0.25, rest=None)` Linen, cotton or canvas on UVs in metres (kit.sets.cloth makes them): over-and-under threads, slubs, fuzz.
 - `paper(name, base='#efeae0', rough=0.86, through=0.12)` Label stock, a carton, a book page: fibre tooth, a little light through.
 - `ink(name, base='#2a2c1c', rough=0.6)` Printed ink, not a decal: a little thinner in places, tiny pinholes, a tone that drifts across a word.
 - `leather(name, base='#5b3a26', rough=0.46, grain=1.0, creases=None)` Full-grain leather: pebbled cells of uneven size, darker creases, handled sheen on the high spots.
+- `skin(name, tone='#c08a6c', rough=0.46, tint=None, rest='rest', pores=1.0, through=0.12)` Bare human skin from about a metre away and further: three faint hues in patches of different size, light that goes in a little, sheen that differs by region, a net of fine creases.
 - `hide(name, base='#746a60', size=0.05, deep=0.006, dust=0.5, dust_tone='#96806a', wet=0.0, rough=0.72, tint=None, rest=None, squash=(0.6, 0.6, 1.8), ...)` Thick bare hide (elephant, rhino, hippo, tortoise, an old hand at a small size): long wrinkles that wander and end (lines, never cells), two finer nets of small plates between them, each broken and uneven, dust that lies on the plates and not in the creases.
 - `iris(name='Iris', ring='#0e0704', colour='#3a2414', inner='#5a3a1e', white='#8d7468', pupil=0.36, vein=0.4)` The inside of an eye for kit/eyes.ball (its `polar` as the attribute "eye": 1 at the rim of the iris): deep pupil, a paler ring round it, fibres, a dark outer ring, then the white, which is never white: greyish pink, darker towards the corners.
 - `cornea(name='Cornea')` The wet clear outside of an eye, and the line of water on the lid: glass that lets light through to the iris without making a black shadow.
@@ -466,6 +474,7 @@ degrees. Open the source only when a line here is not enough.
 - `follow(c, x, share=1.0, late=0.0, f=2.0, z=0.7)` A neighbour that is taken along: its share of the change, later, softer.
 - `drag(c, x, f=2.5, z=0.25, much=1.0)` What hangs on x and is thrown about by it (an ear, an aerial, a bag, hair): stays behind when x sets off, swings on when x stops.
 - `wind(t, mean, to=(1.0, 0, 0), places=((0.0, 0, 0),), gusty=0.5, seed=0, wander=14.0, slowest=9.0, up=0.12)` The wind at every place at every moment, (len(t), places, 3), m/s: one wind for everything in the picture.
+- `tether(c, a, b, long, kg=(75.0, 8.0), strong=0.8, arm=4.0, ground=0.0, n=24, g=9.81, loose=0.55, seed=0)` Two bodies on one rope: a dog and its walker, a boat and its post, a kite, a goat, a tug of war, a tow.
 - `chain(c, root, lengths, rest, g=9.81, stiff=0.06, air=1.5, solids=(), loose=1.0, bend=0.93)` A tail, a rope, a cable, a plait, a lamp on its cord: links hanging from a point that moves.
 - `hang(c, root, cord, down, push=(), swing=(0.0, 0.0), spin=0.0, loses=0.05, small=0.5, twist=6.0, g=9.81)` One stiff thing on a cord, a chain or a rod that is moved by a push, a draught or its own root: a lamp, a sign, a bell, a bucket, a load on a hook, a medal, a swing.
 - `unrest(t, seed=0, dims=1, rate=0.5)` Slow wandering that never repeats; about 1 in size.
@@ -477,7 +486,7 @@ degrees. Open the source only when a line here is not enough.
 - `shake(c, begin, took=0.9, hz=6.0, deg=14.0, seed=0)` Shaking itself: a wet dog, a bird that settles its feathers, a head that refuses, a person who shivers.
 - `steps(c, path, homes, ground=lambda x, y: 0 * x, reach=0.3, took=0.25, lift=0.12, groups=None, ahead=0.5, seed=0)` Feet for a body that travels.
 - `gait(c, path, homes, stride, phase, down=0.6, lift=0.12, ground=lambda x, y: 0 * x, least=None, uneven=0.06, carried=(), seed=0, trail=0.0, past=0.0, ...)` Legs with a rhythm, for whatever runs, trots, gallops, scuttles: steps() is for careful feet, gait() for quick ones.
-- `soles(c, F, load, way, size, stand=25.0, peel=65.0, hang=25.0, reach=3.0, off=0.5, heel=True)` The last short piece of a leg, between the ankle (or wrist) and the ground: a foot, a paw, a hoof with its pastern.
+- `soles(c, F, load, way, size, stand=25.0, peel=65.0, hang=25.0, reach=3.0, off=0.5, heel=True, late=1.3)` The last short piece of a leg, between the ankle (or wrist) and the ground: a foot, a paw, a hoof with its pastern.
 - `stand(c, feet, load, height, f=2.2, z=0.5)` The body that rests on those feet: height above them, pitch and roll in degrees, all answering like a weight on legs.
 - `trunk(c, phase, leg, kind='trot', down=0.5, lands=(0.9, 0.35), much=1.0, seed=0, change=0.5)` What the trunk of a four-legged runner does over its legs, from the phase gait() returned.
 - `leap(c, start, end, leg, off, high=None, deep=0.4, soft=0.45, ready=1.0, g=9.81)` A jump of anything with legs (or a spring), from what weight allows.
@@ -490,16 +499,22 @@ degrees. Open the source only when a line here is not enough.
 - `carried(c, at, R, seat, tall=0.5, gives=0.5, rights=(0.25, 0.5), slow=0.7, f=1.7, z=0.55, g=9.81)` What a trunk does on something that moves it: a rider, a driver, a passenger, a child on shoulders, somebody standing on a boat or a bus.
 - `walker(c, way, ground=lambda x, y: 0 * x, eye=1.62, pace=1.24, begin=1.2, rest=2.0, looks=(), seed=0, much=1.0)` Somebody who walks with a camera (or only the eyes of whoever walks).
 - `roll(c, xyz, radius)` How far a wheel has turned (radians) after travelling along xyz: never a guessed spin.
+- `heard(ends, fps, eye=None, unit=1.0, least=0.35, full=9.0, files=None)` Every blow you can see, as cues for `encode.py --cues`: the frame, and how loud from how hard.
+- `sized(xyz, fps, was, now)` Movement studied on a body of one size, given to another: lengths go with the leg (or the arm, the wing: was, now, in the same unit), time with its square root.
+- `climb(c, holds, order, out=(0, -1, 0), size=0.7, hang=0.3, feet=(), rest=0.35, seed=0)` A body that climbs: a wall, a tree, a rope ladder, a table leg.
 - `centre(pieces)` The centre of mass.
 - `stir(parts, fps, least=None, say=True)` Which parts of the rig never do anything? parts: {name: (n, 3) places or (n, 3, 3) turns}; a face's marks in the head's own frame, a hand's in the hand's.
-- `audit(parts, fps, cuts=(), alive=True, middle=(), angles={}, planted={}, weight=None, passive=(), holds=(), slip=None, speeds=None, still=0.0, say=True, ...)` parts: {name: (frames, 3) positions or (frames, 3, 3) turns}, one row a frame, every part that a viewer can see move.
+- `audit(parts, fps, cuts=(), alive=True, middle=(), angles={}, planted={}, weight=None, passive=(), holds=(), slip=None, speeds=None, still=None, say=True, ...)` parts: {name: (frames, 3) positions or (frames, 3, 3) turns}, one row a frame, every part that a viewer can see move.
 - `stays(ends, fps, size, most=0.4, near=0.3, long=3.0, rests=(), say=True)` Which hand, foot, tail tip or tool always comes back to one place? ends: {name: (n,3)}, also those that only rest or hold on.
+- `elbows(arms, fps, size, body=(), high=68.0, slow=1.5, long=0.4, works=(), say=True)` Which resting arm holds its own elbow up? The hand lies well, `hovers` is content, and the picture still looks wrong: nobody at rest carries the upper arm level with the shoulder, it hangs, or something carries the elbow.
 - `hovers(ends, body, fps, size, near=0.18, slow=0.6, long=0.4, works=(), say=True)` Which hand (paw, foot, wing tip, tail) hangs still in the air with nothing under it? A resting limb lies on something; the solver will just as gladly hold it half a head above the knee, and no speed, share or joint check sees that.
-- `walks(hips, loads, fps, leg, say=True, slow=0.35)` Is this a walk or a puppet being carried? Two legs or four.
+- `walks(hips, loads, fps, leg, say=True, slow=0.35, old=0.0)` Is this a walk or a puppet being carried? Two legs or four.
 - `tall(feet, loads, hips, reach, dt, still=0.12, rolls=0.09)` How high may the body be so that every standing leg still reaches its foot? feet: (n, legs, 3), loads: (n, legs), hips: (n, legs, 3) where each leg hangs on the body as it is now, reach: length of the leg when it stands (one number or one per leg): for a person about .995 of its bones, for pillars ...
 - `apart(p, q, a, b)` Nearest way between two straight pieces p-q and a-b, each (n, 3): (n,).
 - `through(limbs, bodies, fps, allow=0.25, say=True)` Does an arm, a leg, a tail or a held thing go through the body, the head or another limb? The commonest fault that no speed shows: on its way from one place to the next a hand takes the short way, straight through the chest.
 - `turns(rots, fps, most=60.0, say=True)` Does a hand, a foot or a head flip? rots: {name: (n, 3, 3) turns in the world, as drawn}.
+- `minds(rots, fps, real=None, step=8.0, most=1.6, say=True)` How often does a part change its mind? rots: {name: (n, 3, 3) turns in the world}, forward is +y, up +z in the part's own frame.
+- `home(rots, fps, before, after, most=14.0, say=True)` Does the body come home after a big act? rots: {name: (n, 3, 3) turns in the world}; before, after: (from, to) seconds of rest on both sides.
 - `big_act(end, body, at, fps, name='act', say=True, windup=1.2)` A throw, a kick, a blow, a jump, a pull: is it made by the whole body, or only by the end of the limb? end: places (frames, 3) of hand, foot, tool or, in a jump, the head; body: places of hips or chest; at: the frame of the release or the hit.
 - `score(parts, fps, out, cuts=())` The picture to look at before any render: one row a part, bright where it is quick.
 
@@ -523,8 +538,12 @@ degrees. Open the source only when a line here is not enough.
 - `clip(frames, out, fps=24)` (no note)
 - `strip(frames, out, every=2, cols=8, width=240, first=0, last=None, crop=None)` Frames side by side with their numbers.
 - `film(draw, n, folder, out, fps=24, secs=50, fresh=False)` The whole clip in pieces, for a machine or a tool that gives a command only a minute.
+- `limb_seen(look, a, b, eye=None, aim=None)` A limb as the picture shows it, frame by frame: (degrees below level, length in pixels, how far its end goes a frame).
+- `at_lens(look, limbs, fps, least=0.5, most=0.12, eye=None, say=True)` Which limb points at the lens, and for how long.
 - `framed(look, places, fps, must=(), edge=0.03, eye=None, aim=None, lens=None, say=True)` What the picture loses: who leaves the frame, and when.
 - `outline(frames, fps, empty=None, alike=0.94, long=1.2, crop=None, say=True)` Black out the frames: where does the figure keep one and the same outline? frames as they come from Look (small ones will do); empty: the same Look with nothing in it (default: what most frames agree on).
+- `turned(poses, out=None, every=30, high=8.0, lens=70, size=(300, 300), wide=150, ground=None)` The body from all round, one row for each pose: {"rest": [shapes], "deepest crouch": [shapes], ...}.
+- `apart(parts, covers, out=None, angles=(0, 45, 90, 180), high=8.0, lens=70, size=(300, 300), wide=220)` What the finished picture hides: {name: shape}, covers = names of what lies over something else (hair, clothes, a lid, a housing, a label).
 - `ghosts(frames, out, picks)` Several moments in one picture, the darkest wins: shows arcs and spacing at a glance.
 
 ## kit.act
@@ -544,6 +563,7 @@ degrees. Open the source only when a line here is not enough.
 - `wing(S, phase, a, b, c, out=(1, 0, 0), front=(0, 1, 0), up=(0, 0, 1), amp=100.0, mid=10.0, down=0.55, fold=0.5, shut=0.0, tilt=0.0)` A wing at one moment of its beat: shoulder, elbow, wrist, tip, and for each of the three bones the way its feathers point.
 - `muscle(base, out, tip, aim, length, curl=0.5, n=24, tightest=0.11, relax=140)` An arm without bones that has a job: a trunk, a tentacle, a tongue, a tail that grips, a hose that is pulled, a stalk that turns to the light.
 - `flap(hinge, lies, opens, width, deg, rows=8, dt=1 / 24, late=0.1, soft=0.25, slant=None, shape=None)` A sheet on a hinge that is moved from its root: an ear, a fin, a gill, a page, a flag on a stick that is waved, an insect's wing, a loose flap of a tent.
+- `traced(rim, top, low, rows=13)` The numbers flap() wants, from an outline traced off a side photo: an ear, a fin, a leaf.
 - `pchip(x, y)` A smooth curve through points that never overshoots them (Fritsch-Carlson).
 - `spline(g, axis, n)` Resample an array along one axis to n even steps through its points (Catmull-Rom).
 - `nearest(points, to, reach)` Index of and distance to the nearest of 'to', inf beyond reach.
@@ -592,4 +612,244 @@ degrees. Open the source only when a line here is not enough.
 - `held(parts, ground=None, gap=0.004, stands=())` parts: {name: (n, 3) points of its surface}.
 - `clear(way, things, wide=0.35, low=None, high=None)` way: (n, 3) places of the lens (or of a body's middle), every frame.
 - `detail(things, eyes, lens, px, sensor=36.0, most=6.0)` things: {name: (points, size of its smallest piece: an edge of the mesh, a texel, a leaf card)}.
+- `alike(picture, masks, tone=2.5, thick=0.05, same=0.4, most=0.34, say=10)` Six or more neighbouring parts of one kind (boards, stones, tiles, slats, leaves of a book) as the lens sees them, some 60 pixels long at least.
 - `meter(light, fps=24, follow=0.42, least=0.74, most=1.32, slow=0.8)` light: brightness of the middle of the picture, every frame (linear).
+
+## kit.cast
+
+- `raw_to_glaze(name='Glaze', base='#f1eee8', raw='#e3e0d9', tongues=0.017)` `shade.porcelain` over raw clay with a front between them that runs in long tongues with a thick lip.
+- `run(front, height, frame)` Key the glaze front: above the piece's top it is all raw, below its foot (by the tongues' length) all glazed.
+- `plaster(name='Mould plaster', base='#e9e6df')` Cast plaster: dead matt, a few pin holes, a faint cloudiness.
+- `mould(form, wall=0.021, head=0.018, mouth=0.0125, mat=None)` A plaster block round a closed solid `form`, cut in two at its middle (they part along X), with a pouring mouth on top.
+- `part(halves, gap, frame)` Key both halves `gap` metres away from the seam.
+- `pour(halves, r=0.0016, height=0.17, mat=None)` Liquid clay for a mould from `mould`: the pool in its mouth and a stream that swells and thins as it falls.
+- `level(slip, z, frame, sec)` Key the pool and the stream's foot at height z, `sec` seconds into the pour: the ripples spread and the stream falls.
+- `show(objs, on, frame)` Key objects in or out of the render: the mould belongs to three shots, the slip to one.
+
+## kit.eyes
+
+- `ball(r=1.0, na=96, nr=64, bulge=0.09, iris=0.62, dish=0.06)` Two shells of one eye: the wet outside with a cornea that stands out by bulge, and the inside with the iris lying flat behind it (dish: how far back).
+- `Lids(wide=50.0, up=26.0, low=17.0, tilt=4.0, peak=-0.1, dip=0.15, thick=0.12, fold=0.07, out=1.9, heavy=0.0, gap=0.012, na=120)` The skin round one eye as a net of rings: from inside the lid over its edge, over the bulge the ball makes, into the fold, out onto the face. wide: half width of the opening; up, low: how far it opens above and below the middle; all in degrees. tilt: outer corner higher (+). peak, dip: where along t
+- `Lids.one(self, shut=0.0, pitch=0.0)` (rows * na, 3) for one moment, in radii.
+- `Lids.sit(self, v, f, centre, R, r, sink=0.03, normals=None)` Lay the skirt on the head: v, f the head's skin at rest, centre the ball, R (3, 3) the eye's frame there (columns: look, left, up), r its radius.
+- `Lids.at(self, shut, pitch=0.0)` (frames, points, 3) in radii of the ball.
+- `Lids.water(self, V)` The line of water where the lower lid meets the ball, for frames of `at`: (frames, k, 3) middle line and its thickness in radii.
+- `Lids.lashes(self, V, shut=0.0, count=90, long=0.5, low=0.35, curl=0.6, uneven=0.35, seed=0, points=7)` Curves rooted on the edge, for frames of `at` (give it the same shut): (frames, count, points, 3).
+- `place(P, centre, R, r)` From radii in the eye's frame to the world: P (..., k, 3), centre (frames, 3) or (3,), R (frames, 3, 3) or (3, 3).
+
+## kit.flesh
+
+- `Flesh()` class
+- `Flesh.limb(a, b, ra, rb=None, melt=None, flat=None)` A stretch from a to b, ra thick at the start, rb at the end.
+- `Flesh.ball(c, r, turn=None, melt=None)` An egg: r one number or three (along its own x, y, z), turn a rotation (3, 3) that places those axes.
+- `Flesh.rope(pts, r, melt=0.0)` One long part through many points (a tail, a trunk, a finger, a neck): r one number or one for each point.
+- `Flesh.trunk(spine, wide, up, down, square=2.0, side=(0, 1.0, 0), melt=0.0)` A body through measured sections: a rib cage, a horse's barrel, a fish, a skull from behind to the brow.
+- `Flesh.muscle(a, b, r, over=(0, 0, 0), belly=0.45, flat=None, melt=None)` One muscle from where it begins (a) to where it holds (b): a spindle, thickest at `belly` of its length, thin at both ends where it turns to tendon.
+- `Flesh.cut(melt=None)` The volume added last is taken away instead: an eye socket, a mouth, the hollow behind a jaw.
+- `Flesh.both(first=0, plane=1)` Everything added since number 'first' once more, mirrored through the middle (plane 1: y turns to -y).
+- `Flesh.at(p)` How far points are from the skin: below 0 is inside.
+- `Flesh.skin(h, even=6)` The skin at a mesh width of h: v (n, 3), f (m, 4), outside facing out.
+- `Flesh.slope(p, h)` The way out of the body at points on or near it.
+- `around(f, n)` A function that gives for every point the middle of its neighbours.
+- `normals(v, f)` The way out at every point, from the faces.
+- `weights(v, f, A, B, r, soften=8, sharp=4.0, never=None)` Which bone carries which point: v, f the skin at rest; A, B (bones, 3) the bones at rest; r (bones,) the flesh round each (its radius).
+- `frame(A, B, S)` Rotations of bones from their two ends and a side direction: (..., 3) each -> (..., 3, 3), columns along, side, third.
+- `pose(v, f, w, rest, now, full=8, stretch=True)` The skin on every frame.
+- `jiggle(V, soft, fps, f=4.0, z=0.28, most=None, sub=8)` Loose flesh, ears, jowls, a belly, a load of sacks: V (frames, n, 3) the posed skin, soft (n,) 0 firm to 1 loose.
+- `swell(V, f, where, how)` Muscle that works, a chest that breathes, a throat that swallows, a cheek with food in it: pushes the skin out along its own normals.
+- `work(V, f, v, rest, now, muscles, load=None, say=True, firm=0.06)` Muscles that live: each keeps its volume, so it is thick when it is short and thin when it is stretched, by itself, from the joints.
+- `near(v, c, r)` A soft patch for swell and jiggle: 1 at c, 0 at r away (one number, or three for an egg).
+- `lie_on(V, floor=0.0, spread=0.6, soft=0.004, thick=None)` Flesh that carries weight goes flat and wide: every point below the floor is lifted onto it, and what was below goes out to the sides.
+- `folds(v, along, apart, deep, on=1.0, uneven=0.5, seed=0)` Folds in the mesh itself, for skin that is wider than what it covers (hide at a knee, a trunk, a neck, a wrist, an old face): how far every point goes out along its normal.
+- `sheet(E, thick, fine=4, rim=0.0, swell=0.0, seed=0)` A moving net of points (an ear, a fin, a wing's skin, a leaf, a comb, a jowl) as a body with thickness and a round rim.
+- `girth(V, v, w, rest, now, joints, least=0.78, say=True)` Do the joints keep their thickness when they bend or turn? Plain weights let the outside of a folded elbow or knee fall in, and wring a turned wrist like a sweet's paper.
+- `check(V, f, v=None, say=True)` Is the skin whole, and does it stay whole? Closed (no open edge), and over all frames: no face turned inside out against its neighbours, no point torn far from them, volume kept (a body does not lose a fifth of itself by sitting down).
+- `Coat(v, f, lay, length, count, lean=76.0, rise=0.45, clump=0.0, pull=0.5, wave=0.03, uneven=0.25, points=6, dense=None, seed=1)` Strands rooted in a skin (squares), carried by it. Nothing is turned by bones: the lie of every hair is worked out anew from the skin itself on every frame, so over a bent knee it runs along the bend. c = Coat(v, f, lay, length, 200000) P = c.at(V[t]) (strands, points, 3) v, f: the skin at rest. lay
+- `Coat.at(v)` (no note)
+
+## kit.likeness
+
+- `seen(points, eye, aim, up=(0, 0, 1))` Places in the world as they stand in a picture: {name: (x, y down)}, in no unit.
+- `fit(photo, ours)` What moves, turns and scales ours onto the photo best: returns a function for more places, and the names used.
+- `compare(photo, ours, lengths, whole, most=0.08, say=True)` Every length as a share of `whole`, ours against the photo's, worst first; then every place, how far off after the best fit.
+- `over(outline, photo, ours, mask, to_mask, out, size=900)` The photo's edge drawn over your body's shadow.
+- `lines(photo, ours, drawn, whole, out=None, most=0.025, picture=None, say=True)` The lines INSIDE the outline: upper and lower lid, mouth, wing of the nose, hairline, edge of a muscle, a seam, a panel gap.
+- `shadow(v, f, eye, aim, wide=700, up=(0, 0, 1))` Your mesh as a black shape from one side, for `over`: returns (mask, to_mask).
+
+## kit.person
+
+- `turn(yaw=0.0, lean=0.0, side=0.0)` Frames of a trunk part or a head (n, 3, 3), columns ahead, left, up.
+- `ap(R, v)` (no note)
+- `two(S, W, a, b, pole)` Two bones from S to W, bent towards the pole.
+- `Person(tall=1.72, heads=7.6, shoulders=1.0, hips=1.0, legs=1.0, build=0.0, old=0.0)` class
+- `Person.solve(pelvis, Rh, Rc, Rd, ankle, ball, way, wrist, palm=None, curl=0.3, out=0.0, knees=0.0, limp=None)` All joints.
+- `Person.bones(J)` name -> (from, to, side)
+- `Person.centre(J, load=())` The centre of mass (n, 3).
+- `Person.ready(feet=(0.0, 0.0), turned=8.0)` It stands at rest, arms a little away, one moment: what skin() grows on, and a first look at the proportions.
+- `Person.flesh(J=None)` The volumes of a body at rest, on ready(): soft, no clothes, no sex, no face to speak of: what a grey draft and a dressed figure stand on.
+- `Person.skin(h=None, F=None)` The skin at rest and who carries it: v, f, w and the bones at rest (give all four to dress()).
+- `Person.dress(J, v, f, w, rest, fps=24, loose=1.0)` The skin on every frame (n, points, 3).
+- `Person.muscles(rest)` The big muscles as `flesh.work` wants them, for the skin of this person at rest (the last of what skin() gives).
+- `Person.works(J, V, v, f, rest, fps=24, kg=70.0, held=None, on=None, say=True)` The dressed body V with its muscles at work: thick where they are short, hard where they carry.
+- `frames(c, J)` solve() at every step of the clock -> the same dict, one row a frame.
+- `feet(c, falls, size, took=0.42, step=0.65, lift=0.03, **sole)` Feet set by hand, where every step has its reason (a turn, a rise, a stumble; a steady walk: move.gait).
+- `planted(c, J, G)` What stands on the ground, film frames, ready for move.audit(planted=...).
+- `over(c, G, soon=0.12, to_side=0.55, wide=0.42, lead=0.06)` Where the weight wants to be, seen from above (n, 2), from the feet of feet(): ahead it goes evenly between them, to the side over the one that carries, and gets there a little before it is alone.
+- `within(c, P, pose, soft=0.16, rounds=3)` The hips come down where a leg would not reach: at a long step, at the push-off.
+- `rise(c, begin, took=1.8, old=0.0, away=0.36)` Getting up out of a seat.
+- `sit(c, begin, took=1.0, old=0.0)` Sitting down: down (0 stands, 1 sits), lean.
+- `between(c, p, down, seat, stand_xy, height, pose, least=0.0, early=0.1, rounds=5)` The hips' way between a seat and standing, so that the weight is where it can be carried: on the seat they stay on the seat, off it the CENTRE OF MASS goes over the feet, not the hips.
+- `go(c, p, xy, mood=0.0, look=None, arms=None, held=(), seed=0, uneven=0.03, swing=1.0, ground=None, tug=None)` A person who gets somewhere on two legs, at any pace: stroll, walk, jog, sprint, speeding up, slowing down, round a bend.
+
+## kit.marks
+
+- `ball(r)` The underside of a ball of radius r: heights above its lowest point (np.inf where it is not).
+- `sole(length, width, heel=0.25, edge=0.15)` The underside of a shoe or a paw, longer along u: flat, round at its edge, the heel end a little deeper.
+- `press(x, y, fps, frames, bodies, rim=0.6, back=(0.0, 1.0), slope=38.0, ground=None, sub=3, seed=0)` x, y: the grid's coordinates (1-D, same step both ways).
+
+## kit.skinned
+
+- `fur(name='Coat', rough=0.32, cross=0.38, coat=0.0, shift=2.0)` A strand material that takes its colour from the strands themselves ("tint").
+- `Body(name, v, f, V, fps, mat=None, start=0, tint=None, smooth=1)` class
+- `Body.coat(C, root, tip, radius, mat=None, taper=(0.8, 1.0, 1.0, 0.85, 0.6, 0.1))` root, tip (strands, 3) linear colours; radius: thickness of a hair at its middle, metres (a short dog's coat .00003, drawn .00006 when there are too few).
+- `Body.go(frame)` (no note)
+- `go(frame)` Every body, and the scene, to this frame.
+- `follow(ob, places, turns=None, start=0)` A camera, an eye, a prop that goes with a body: places (frames, 3), turns (frames, 3, 3) as straight keys, so its own smear is right.
+- `eye(name, L, at, R, r, shut, gaze, fps, skin, iris, clear, start=0, tint=None, lash=None, rest=None, shape=None)` A whole eye in a head that moves.
+- `_Curves.when(t)` (no note)
+- `aim(eye, at)` Turns for a camera that looks from eye (frames, 3) at at (frames, 3).
+- `rigid(v, V, who)` The turn and place, on every frame, of a part that moves as one piece (a skull): read off the points `who` of the skin that only it carries.
+
+## kit.waves
+
+- `pool(x, y, fps, frames, bodies=(), drops=(), depth=0.3, calm=1.0, sub=4, before=1.5, breeze=0.0, seed=0)` Heights of the water, (frames, len(y), len(x)), about 0.
+- `sheet(x, y, H, level=0.0)` The pool as a moving skin: v, f, V for `skinned.Body(name, v, f, V, fps, mat)`.
+- `falling(lets_go, path, fps, frames, level=0.0, size=0.004, seed=0)` Drops that let go of something moving (a wet chin, a trunk, a hand, an oar).
+- `foam(x, y, H, fps, start=2.0, thin=0.8, thick=4.0, flow=(0.0, 0.0), depth=0.3)` How much foam lies on the water, (frames, len(y), len(x)), 0 to 1.
+- `spray(hits, fps, frames, level=0.0, much=1.0, seed=0)` Drops thrown up where something strikes the water.
+- `flung(places, fps, floor=0.0, holds=6.0, much=1.0, size=0.0012, dry=0.35, seed=0)` Water thrown off by a thing that shakes, spins or stops short: a wet dog, hair, an umbrella, a wheel, a brush, a hand.
+- `wet(touched, fps, film=6.0, dark=600.0, before=None)` What water leaves behind.
+- `stream(depth=0.03, speed=0.5, half=0.12, fall=0.02, ripple=0.004, stones=(), seed=0)` Water that runs along x: a gutter, a brook, a wake behind a ship.
+- `afloat(height, flow, size, seconds, fps, at=(0, 0), heading=0.0, weighs=0.3, wind=(0, 0), stones=(), bank=None, drinks=0.0, sub=8, v0=None)` What a floating thing does: it is lifted, tipped and carried by the water under it, late, by its own weight, and turned when bow and stern lie in water of different speed.
+- `thread(seconds, fps, top, floor, r, speed=0.12, thick=1.0, melt=1.2, seed=0, g=9.81)` Honey, syrup, caramel, thick paint, melted chocolate falling in one string: metres, seconds.
+
+## kit.birds
+
+- `Flock(places, goes, seconds, fps, kind='pigeon', away=None, notices=None, round_=None, wheel=8.0, height=(4.0, 8.0), room=None, speed=0.7, busy=0.7, seed=0, sub=6)` Everything of every bird on every frame: P the body's middle, R its axes (ahead, right, up), head, face, W and F the wings (act.wing), feet, air (it flies).
+- `Flock.body(i, who=None, ring=12)` One closed skin from bill to rump for each bird, and its tail: vertices, faces, how many vertices a bird has.
+- `Flock.wings(i, who=None)` The wings as arched sheets (thick in front, thin behind), or an end-on wing is a wire: vertices (birds, 2, points, 3), faces.
+- `Flock.shapes(i, eye, tone=(0.5, 0.36, 0.62), lens=40, wide=960)` The whole flock for grey.Look: tone of body, wings, tail.
+- `Flock.check(s)` Complaints, empty = good: two inside each other, all at once, a planted foot that slides, a flight that climbs without beating.
+
+## kit.blaze
+
+- `Gas(low, high, step, rise=9.0, weight=0.4, cools=1.6, fades=0.25, curl=0.35, wind=(0, 0, 0), ground=None, seed=0)` class
+- `Gas.feed(at, r, heat=1.0, smoke=0.6, push=(0, 0, 0), burst=0.0, rough=0.5, h=1.0)` Put burning or bursting gas into a ball at `at` with radius r, now.
+- `Gas.hold(at, r, v=(0, 0, 0), heat=1.0, smoke=0.2, h=1.0, licks=9.0, spin=2.0)` A fire that belongs to something that moves (a ball between two hands, a torch, a burning arrow): call it every time step instead of feed.
+- `Gas.go(h, swell=0.0)` One time step.
+- `glow(heat)` Colour (linear light) of hot gas: dark red, orange, yellow, nearly white.
+- `picture(gas, axis=1, dark=9.0, bright=26.0, back=0.55, light=(-0.5, 0.75))` A quick look along an axis (1 = from the front): fire that shines, smoke that hides and has a lit side.
+- `over(im, look, fields, low, step, night=0.35, dark=22.0, bright=26.0, flash=0.0, less=3, power=1.0)` Fire and smoke in a grey picture, in front of and behind what is there, and its light on everything around.
+- `save(gas, path)` For Blender: the two fields as an OpenVDB file (Blender's own Python has the module).
+- `throw(at, n, speed, seconds, fps, away=(0, 0, 1), wide=60.0, size=(0.01, 0.06), heavy=2400.0, ground=0.0, bounce=0.3, seed=0, sub=6, v0=(0, 0, 0))` What a hit throws out: pieces that fly, slow in the air by their size (dust stops at once, a brick does not), bounce, roll and lie.
+- `shake(t, hits, lens, strong=1.0, sound=340.0, seed=0)` Camera shake (degrees: pan, tilt, roll) for blasts: hits = [(second, place, strength)]; it reaches the lens with the sound, not with the light, is hardest at once and dies in about half a second.
+
+## kit.carry
+
+- `level(c, want, yaw=0.0, weighs=2.0, skill=0.7, react=0.14, seed=0, startled=())` The way of a load on a living hand.
+- `on_top(c, P, R, items, grip=0.35, edge=None, uneven=0.12, seed=0)` What things do that stand on something that moves.
+- `slosh(c, P, R, radius, deep, rim=0.02, thick=0.0, seed=0)` The surface of a liquid in a cup, a bowl, a tank that is carried.
+- `clear(P, R, outline, bodies, say=True)` Does a tray, a box, a wheel go into the one who carries it? outline: (k, 3) points round the thing in its own directions (add the middle of a large face); bodies as for move.through: {name: (from (n, 3), to (n, 3), radius)}.
+
+## kit.effort
+
+- `effort(J, fps, kg=70.0, held=None, on=None, parts=None, strong=None, soft=0.06, floor=0.0, say=True)` J: {joint: (n, 3)} in metres, z up, as `person.Person.solve` gives them.
+- `settle(E, fps, most=0.12)` (n, 2): how to move the trunk along the floor so that its weight stands on the feet it has.
+
+## kit.flames
+
+- `write(F, low, step, folder, first=0, every=1)` The gas as OpenVDB files 0000.vdb ...
+- `fire(name='Fire', dark=22.0, bright=1.0, soot=0.035, hottest=2500.0, fold=7.0)` Gas that glows by its heat and goes to dark smoke when it cools.
+- `bright(mat, keys)` The strength of fire() over the film, {frame: value}.
+- `show(folder, mat, name='Gas', start=0, rough=0.0)` The files of `folder` as one volume object that plays with the scene.
+
+## kit.group
+
+- `alarm(places, threat, seconds, near=4.0, sees=9.0, copies=0.35, slow=0.12, bold=0.35, seed=0, dt=1 / 60)` places: (n, 2 or 3) where they are.
+- `together(places, goes, seconds, fps, away=None, speed=9.0, gather=1.6, apart=0.5, climb=0.0, same=1.0, turn=140.0, seed=0, sub=3)` Ways for those that go: each leaves on its own line away from the danger, then they fall in with their seven nearest: keep apart, fly the same way, stay together.
+- `crowded(P, room, goes=None, fps=24)` Who comes nearer to somebody than `room` allows, and whether they all start at once.
+
+## kit.grow
+
+- `crown(profile, low, high, n=2600, shell=0.55, lean=(0, 0), gaps=5, lobes=0.0, seed=0)` The room a crown wants to fill, as n points.
+- `Tree(room, start=(0, 0, 0), trunk=2.0, leader=0.0, twigs=1.5, step=None, near=1.7, see=9.0, up=0.1, wander=0.16, tip=0.0025, foot=None, carry=2.35, droop=0.0, seed=0, most=14000)` class
+- `Tree.skin(sides=(4, 14), thin=0.0, flare=1.5, knots=0.1, P=None)` The wood as tubes: v, f (squares); s.uv (along in metres, round in metres) for bark that does not stretch; s.node: which node each point belongs to, so a sway of the nodes carries the skin.
+- `Tree.leaves(per=4, thick=None, spread=0.9, up=0.6, seed=0)` Places for leaves, needles in tufts, blossom, fruit: on wood no thicker than `thick` (default three twigs).
+- `Tree.sway(seconds, fps, wind=4.0, heading=0.0, gusts=0.5, soft=1.0, seed=0)` The places of all nodes on every frame, (frames, nodes, 3), in a wind of so many metres a second.
+- `bolt(start, end, fps, seconds=0.45, rough=0.16, sides=9, strokes=4, seed=0)` Lightning, an electric arc, a crack that runs: a way that finds itself, jump by jump.
+
+## kit.land
+
+- `hills(n, wide, high, cells=3, rough=0.48, fall=(0.0, -0.35), seed=0)` Raw ground before the rain, (n, n), rows along y: soft noise in seven sizes.
+- `eroded(h, wide, much=1.0, steep=38.0, rounds=(14, 8, 4), seed=0)` h (n, n) after long rain; n a multiple of 4.
+- `sheet(h, wide, centre=(0, 0))` The ground as a mesh: v, f (squares), row after row.
+
+## kit.ledger
+
+- `Table(path)` class
+- `Table.want(name, most=None, least=None, near=None, give=0.0, why='')` What a good one measures.
+- `Table.off(name, v)` How far outside its limits a value is; 0 = right.
+- `Table.planted(name, measure, good, broken)` Proves that a measure can fail: it has to pass the good one and fail one that you broke on purpose.
+- `Table.add(version, values, note='', say=True)` Measures of one version, ALL of them each time.
+
+## kit.soft
+
+- `pressing(a, b, r, way=(0, 0, -1), deep=None)` A finger, a palm's heel, a roller, a foot that presses along `way` (straight down unless told otherwise).
+- `lump(size=(0.24, 0.16, 0.09), at=(0, 0, 0.045), step=0.014, uneven=0.12, seed=0, power=2.6)` A closed mass to start from, as grid points filling it: size = whole length, width, height; power 2 = an egg, 4 = a loaf, 10 = a block.
+- `_Set.inv(s)` (no note)
+- `_Set.shape(p)` Stretch and turn of every neighbourhood now.
+- `_Set.pull(p, k)` (no note)
+- `_Set.together(p, v, k)` Inner friction: every place gives up part of the speed that its neighbourhood does not share (its turning is left alone).
+- `_Set.learn(yields, much)` What was stretched too far becomes the new rest shape; its volume stays.
+- `Soft(grid, points, step, firm=0.5, keeps=0.0, yields=0.06, g=(0, 0, -9.81), damp=0.4, grip=0.7, dull=None)` class
+- `Soft.step_(h, solids, drag)` (no note)
+- `Soft.move(seconds, fps, solids=lambda t: (), sub=10, drag=None)` Run it.
+- `surface(grid, smooth=6)` The skin of the points: faces (triangles, turned outwards) of the grid's outside.
+- `skin(P, faces, rounds=3, much=0.5)` Vertices for the picture: the outside points, smoothed so that the grid does not show, pushed back out by what smoothing took.
+
+## kit.wear
+
+- `cut(v, f, where, ease=0.012)` A garment from a coarse skin: v, f of the body at rest with cells of 2.5 to 3 cm (flesh.skin(h=.027 k)), where: True for every point it covers.
+- `straighten(p, f, much=6)` The cut edges (hem, cuffs, collar) run along the cells in steps: each is smoothed along itself.
+- `skirt(v, at, drop, flare=0.6, cell=0.03, ease=0.01, wave=0.05, n=None, folds=9, slit=None)` A skirt or the lower half of a dress or coat, as a tube: v: the body's skin at rest, at: height of the waist, drop: length, flare: how much wider each metre down (0 a pencil skirt, .6 a summer dress, 1.5 a dancer's), wave: folds in it at rest.
+- `wear(p, f, v, vf, V, G, hold, fps=24, kg='shirt', slack=0.04, bend=0.05, crease=0.008, skin=0.006, far=0.1, wind=(0, 0, 0), sub=12, it=9, inward=0.006, ...)` The garment on every frame (n, points, 3).
+- `check(P, G, v_frames, vf, L=None)` How much of a garment goes through the skin (share of points deeper than 4 mm, worst frame), and how much it moves by itself against a painted one (metres, median and the largest hundredth): 0 is paint, a shirt on a walker about .01 and .04.
+- `clothe(p, J, items, fps=24, body=None, say=True, cell=0.027, **how)` Clothes for a person.Person in one call, from the inside out: each lies over the one before.
+
+## kit.whole
+
+- `banded(ab, b, **_)` A x = b for a symmetric positive definite A with a narrow band, lower storage (ab[k, j] = A[j+k, j]): Cholesky in blocks as wide as the band, numpy only.
+- `unit(a)` (no note)
+- `skew(v)` (no note)
+- `expm(v)` (no note)
+- `left(v)` (no note)
+- `Body(names, heads, tails, parents, base, hinge={})` bones: the ones that are steered (others ride along). hinge: {bone: axis in the world of the base pose} one bend plus a twist along the bone; all others turn freely about three axes, 0 = the base pose.
+- `Body.pose(q)` q (T, nd) -> R (T, n, 3, 3), P (T, n, 3); keeps the axes and pivots of every freedom for the slopes.
+- `Body.at(b, p)` (no note)
+- `Body.along(b, d)` (no note)
+- `gap(a0, a1, b0, b1)` The least distance of two bones, whole length against whole length, every moment ((T,3) each).
+- `crossings(body, q, pairs, fps=48)` Does a limb pass through another? pairs: (bone, bone, metres their flesh needs between the two axes).
+- `fits(body, q, bones, a, b)` Before a hand is asked to rest somewhere: does the limb FIT? bones: the limb's bones in order; a, b: where it starts and where it must reach (T,3) or (3,).
+- `dtd(T, dt, k, w=None)` (no note)
+- `Plan(body, seconds, fps=48)` The wants. Everything is a row with a weight per moment; weights: 1 means 'one centimetre off (or .06 of a direction) hurts as much as a strong effort'.
+- `Plan.w(a, b=None, soft=0.04, much=1.0)` a weight over time: full from a to b, soft edges; one moment when b is not given.
+- `Plan.place(bone, p, to, w, other=None, pin=None)` pin: None = a spring, it gives way to other wants.
+- `Plan.quiet(bone, p, much=0.05, w=1.0, slow=0.04)` The TIME this point spends on the move has a price (much, for each moment; w: a weight over time), hardly how far or how fast it goes.
+- `Plan.off(n)` (no note)
+- `Plan.firm(s)` (no note)
+- `Plan.slip(least=0.35, limit=0.01)` The scoreboard of contacts: every place held for longer than `least` seconds and what it really does there.
+- `Plan.pulls(q, a, b, bones, top=8)` Who lurches it? The force every want puts on the joints of `bones` (the trunk, say) between a and b seconds, largest first.
+- `Plan.way(bone, d, to, w, other=None)` (no note)
+- `Plan.angle(bone, k, to, w)` (no note)
+- `Plan.weigh(bone, p, kg)` (no note)
+- `Plan.solve(q=None, rounds=14, ja=0.05, jj=0.0022, say=False, keep=None, firmer=4, near=0.0005)` (no note)

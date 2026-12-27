@@ -10,6 +10,7 @@
 
 ## What makes it alive
 - **One main light in it**, high and to a side, from the film's real key, and many small broken shapes rather than one white card.
+- **The light must follow the look.** Cards that were placed for one still leave the eye black as soon as the head turns or the gaze drops, and a black eye reads as a hole. For every frame take the direction between the gaze and the lens (leaning to the gaze), mirror the lens in it, and set one small card there that only reflections see (`visible_diffuse = False`). Check it at the lowest look, at the furthest turn and in the half-closed eye.
 - Both eyes meet on the same point. Aimed at infinity they look dead; aimed at the wrong depth they squint.
 - Eyes jump, they do not glide (2 to 3 frames), then hold for a third of a second to two seconds, with tiny corrections. They follow smoothly only something that moves.
 - **The pupil is never of one size.** It closes a little at every new thing it looks at (within .1 to .3 s), opens again over .3 to .8 s, and wanders in between; wider in the dark and with interest. By 3 to 6 % in people, by 20 % in a parrot.

@@ -10,6 +10,7 @@
 | Flat light | Key-to-fill ratio of 4:1 or more, a rim, a wash on the backdrop |
 | Glossy or metal renders black | Give it something to reflect: a studio HDRI or emissive cards |
 | Pure white or black materials | sRGB 30-240 |
+| "One material everywhere"; the same knot, crack or end twice | `proof.alike` on six neighbours; three source pictures, then tone, thickness and wear per part |
 | Colours washed out | Hex passed as linear: `bm.srgb()` |
 | Blown highlights | Lower power or exposure; AgX; check `bm.check()` clipped share |
 | Wrong scale feel (toy-like) | Real metres; depth of field matched to the scale; lens 70-105 mm for products |
@@ -62,7 +63,7 @@
    the last change helped; the list says what is next. If a mend is not noticed, it is usually too small to see at the size of the film: make it larger, not finer. Then the score against the real thing says how far there is to go.
 4. **The final**: look at every delivered still at its delivery size and at 1:1 on thin details (water, edges,
    text); look at the clip's contact sheet and play the clip; check every cut frame.
-5. **Numbers beside the eyes**: with a reference from the same camera `proof.tiles` (the worst patch first) and `proof.materials`; built from many pieces `proof.held`; a camera that travels `proof.clear` and `proof.detail`; anything that moves `move.audit`. `bm.check(path)` (mean, black share, clipped share), IoU and edge offsets for a
+5. **Numbers beside the eyes**: with a reference from the same camera `proof.tiles` (the worst patch first) and `proof.materials`; built from many pieces `proof.held` and `proof.alike`; a camera that travels `proof.clear` and `proof.detail`; anything that moves `move.audit`. `bm.check(path)` (mean, black share, clipped share), IoU and edge offsets for a
    matched photo or an AI pass, tone ratios against the reference photo (object to wall, shadow to light).
    "It matches" is written only with the numbers, measured on every edge, never one side.
 6. **Honest verdict**: a shot you see as weak is not shown with its weaknesses listed: fix it first. If a shot

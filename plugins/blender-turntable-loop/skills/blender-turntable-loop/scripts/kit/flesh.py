@@ -62,6 +62,95 @@ class Flesh:
         s.q.append((d, P.min(0) - r.max(), P.max(0) + r.max(), melt, 1))
         return s
 
+    def trunk(s, spine, wide, up, down, square=2., side=(0, 1., 0), melt=.0):
+        """A body through measured sections: a rib cage, a horse's barrel, a fish, a skull from behind to the brow. No animal's trunk is round: give it what two photographs show. spine: points along the middle, end to end. At each one wide: half its width (from
+        above or in front), up and down: from that point to the back and to the belly (from the side). square: 2 an egg, 2.6 a barrel with flat sides, 1.6 a keel; one number or one for each point. side: the direction of the width. The ends close by themselves
+        when the last sections are small. Eight to twelve sections are enough; the curve between them is smooth."""
+        P = np.asarray(spine, float)
+        n = len(P)
+        M = np.stack([np.asarray(k, float) * np.ones(n) for k in (wide, up, down, square)], 1)
+        x = np.r_[0, np.cumsum(np.linalg.norm(np.diff(P, axis=0), axis=1))]
+        fine = np.linspace(0, x[-1], max(60, 12 * n))
+
+        def curve(Y):                                                                    # through every point, never past its neighbours: no waist nobody measured
+            h, e = np.diff(x)[:, None], np.diff(Y, axis=0) / np.diff(x)[:, None]
+            g = np.zeros_like(Y)
+            g[0], g[-1] = e[0], e[-1]
+            if n > 2:
+                a, b = e[:-1], e[1:]
+                g[1:-1] = np.where(a * b > 0, 2 * a * b / np.where(a + b == 0, 1, a + b), 0)
+            i = np.clip(np.searchsorted(x, fine, side="right") - 1, 0, n - 2)
+            q = ((fine - x[i]) / h[i, 0])[:, None]
+            return Y[i] * (1 + 2 * q) * (1 - q) ** 2 + Y[i + 1] * q * q * (3 - 2 * q) + h[i] * (g[i] * q * (1 - q) ** 2 - g[i + 1] * q * q * (1 - q))
+        C, K = curve(P), curve(M)
+        T = _u(np.gradient(C, axis=0))
+        far = .6 * np.median(K[:, :3]) / (fine[1] - fine[0])                                # the sections turn over a stretch as long as the body is thick: turned at once, they cut through each other on the inside of a bend and leave a crease
+        q = np.arange(len(C))
+        G = np.exp(-.5 * ((q[:, None] - q[None]) / max(far, 1e-3)) ** 2)
+        T = _u(G @ T / G.sum(1, keepdims=True))
+        turn = np.gradient(T, axis=0)
+        S = np.asarray(side, float) * np.ones((len(C), 3))
+        S = _u(S - (S * T).sum(1, keepdims=True) * T)
+        U = np.cross(T, S)
+        U = U * np.where(U[:, 2:] < 0, -1., 1.) if abs(U[:, 2]).max() > .3 else U
+        big, gap = K[:, :3].max(), np.linalg.norm(np.diff(C, axis=0), axis=1)
+
+        def d(p):
+            out = np.empty(len(p))
+            for k in range(0, len(p), 20000):
+                q = p[k:k + 20000]
+                i = ((q[:, None] - C[None]) ** 2).sum(2).argmin(1)
+                c = ((q - C[i]) * T[i]).sum(1)
+                z = np.clip(i + c / np.where(c > 0, gap[np.minimum(i, len(gap) - 1)], gap[np.maximum(i - 1, 0)]), 0, len(C) - 1.0001)      # between two sections, not at the nearest: that leaves a skin of small steps
+                for _ in range(6):                                                       # on a bent line the nearest place is found in a few steps
+                    j = z.astype(int)
+                    x_ = (z - j)[:, None]
+                    m = q - C[j] * (1 - x_) - C[j + 1] * x_
+                    t_ = T[j] * (1 - x_) + T[j + 1] * x_
+                    z = np.clip(z + np.clip((m * t_).sum(1) / np.maximum(gap[j] * (t_ * T[j]).sum(1) - (m * turn[j]).sum(1), .35 * gap[j]), -6, 6), 0, len(C) - 1.0001)
+                j = z.astype(int)
+                z = (z - j)[:, None]
+                at = lambda Y: Y[j] * (1 - z) + Y[j + 1] * z
+                m, k_ = q - at(C), at(K)
+                a, b, c = (m * at(S)).sum(1), (m * at(U)).sum(1), (m * at(T)).sum(1)
+                w, h, e = np.maximum(k_[:, 0], 1e-6), np.maximum(np.where(b > 0, k_[:, 1], k_[:, 2]), 1e-6), k_[:, 3]
+                f = (np.abs(a / w) ** e + np.abs(b / h) ** e) ** (1 / e)
+                long = np.hypot(a, b)
+                flat = np.where(f > 1e-6, long * (1 - 1 / np.maximum(f, 1e-6)), -np.minimum(w, h))
+                over = np.where((j + z[:, 0] < 1e-3) | (j + z[:, 0] > len(C) - 1.002), np.abs(c), 0)                # beyond the last section
+                out[k:k + 20000] = np.where(over > 1e-9, np.hypot(np.maximum(flat, 0), over) + np.minimum(flat, 0) * (over < 1e-9), flat)
+            return out
+        s.q.append((d, C.min(0) - big, C.max(0) + big, melt, 1))
+        return s
+
+    def muscle(s, a, b, r, over=(0, 0, 0), belly=.45, flat=None, melt=None):
+        """One muscle from where it begins (a) to where it holds (b): a spindle, thickest at `belly` of its length, thin at both ends where it turns to tendon. over: how far its middle is pushed off the straight line, because it lies on a bone or on another
+        muscle. flat: (direction, share) as in `limb`: most are straps and fans, not sausages. Place a and b from the bones (a share of the bone's length, a side, a depth), never as free points in the air: then a longer leg carries them along.
+        Both ends must lie INSIDE what is there already. Take it away once and look: if the outline does not change from any side, it is buried and does nothing. `work` makes it swell when it shortens."""
+        a, b, m = np.asarray(a, float), np.asarray(b, float), np.asarray(over, float)
+        k = np.linspace(0, 1, 25)
+        c = (a + b) / 2 + 2 * m
+        P = (1 - k)[:, None] ** 2 * a + (2 * k * (1 - k))[:, None] * c + (k ** 2)[:, None] * b
+        warp = np.where(k < belly, .5 * k / belly, .5 + .5 * (k - belly) / (1 - belly))
+        R = r * np.maximum(np.sin(np.pi * warp), 0) ** .7 + .12 * r
+        if flat is None:
+            return s.rope(P, R, .5 * r if melt is None else melt)
+        F, z = _u(np.asarray(flat[0], float)), 1 / float(flat[1]) - 1
+        s.rope(P, R, .5 * r if melt is None else melt)
+        d, lo, hi, q, g = s.q[-1]
+        fine = np.linspace(0, 1, 33)[:, None]
+        near = (1 - fine) ** 2 * a + 2 * fine * (1 - fine) * c + fine ** 2 * b               # on the curve itself, not at its marks: from mark to mark the strap shows as ribs
+        U = _u(np.gradient(near, axis=0))
+
+        def d2(p):
+            i = np.concatenate([((q[:, None] - near[None]) ** 2).sum(2).argmin(1) for q in np.array_split(p, len(p) // 20000 + 1)])
+            u = U[i]
+            G = _u(F - (u @ F)[:, None] * u)
+            h = ((p - near[i] - ((p - near[i]) * u).sum(1, keepdims=True) * u) * G).sum(1)
+            return d(p + (h * z)[:, None] * G) * float(flat[1]) ** .5
+        s.q[-1] = (d2, lo, hi, q, g)
+        return s
+
     def cut(s, melt=None):
         """The volume added last is taken away instead: an eye socket, a mouth, the hollow behind a jaw."""
         d, lo, hi, k, _ = s.q[-1]
@@ -99,8 +188,13 @@ class Flesh:
         for d, a, b, k, g in s.q:
             i, j = np.clip(((a - k - lo) / h).astype(int) - 2, 0, n), np.clip(np.ceil((b + k - lo) / h).astype(int) + 3, 0, n)
             box = tuple(slice(x, y) for x, y in zip(i, j))
-            p = np.stack(np.meshgrid(*[lo[c] + h * np.arange(i[c], j[c]) for c in range(3)], indexing="ij"), -1)
-            x = d(p.reshape(-1, 3)).reshape(p.shape[:3]).astype(np.float32)
+            m = j - i
+            g8 = [np.arange(q) // 6 for q in m]                                          # first the middles of blocks of 6 cells; the cells themselves only where the skin can be
+            mid = np.stack(np.meshgrid(*[lo[c] + h * (i[c] + 6 * np.arange(g8[c][-1] + 1) + 2.5) for c in range(3)], indexing="ij"), -1)
+            far = d(mid.reshape(-1, 3)).reshape(mid.shape[:3])
+            x = far[np.ix_(*g8)].astype(np.float32)
+            on = np.argwhere(np.abs(x) < 9 * h + 2 * k)
+            x[tuple(on.T)] = d(lo + h * (i + on))
             o = D[box]
             m = np.maximum(k - np.abs(o - g * x), 0) / max(k, 1e-12)
             D[box] = np.minimum(o, x) - m * m * k / 4 if g > 0 else np.maximum(o, -x) + m * m * k / 4
@@ -110,9 +204,9 @@ class Flesh:
         for r in range(even + 2):
             if r < even:
                 m = L(v) - v
-                g = s.slope(v, h)
+                g = normals(v, f)
                 v = v + .6 * (m - (m * g).sum(1, keepdims=True) * g)                        # along the surface only
-            v = v - np.clip(s.at(v), -h, h)[:, None] * s.slope(v, h)
+            v = v - np.clip(s.at(v), -h, h)[:, None] * (normals(v, f) if r < even else s.slope(v, h))
         return v, f
 
     def slope(s, p, h):
@@ -186,9 +280,9 @@ def normals(v, f):
     return _u(np.stack([sum(np.bincount(f[:, k], g[:, c], len(v)) for k in range(f.shape[1])) for c in range(3)], 1))
 
 
-def weights(v, f, A, B, r, soften=8, sharp=4., only=None):
+def weights(v, f, A, B, r, soften=8, sharp=4., never=None):
     """Which bone carries which point: v, f the skin at rest; A, B (bones, 3) the bones at rest; r (bones,) the flesh round each (its radius). soften: rounds of blending over the skin, not through the air, so a hand that lies
-    near a thigh at rest is not glued to it. sharp: high = stiff parts with short bends (an insect, armour), low = rubbery. only: {bone: mask of points} where a bone may carry nothing else. Returns (n, bones), rows sum to 1."""
+    near a thigh at rest is not glued to it. sharp: high = stiff parts with short bends (an insect, armour), low = rubbery. never: {bone: mask of points (True where it must not)}: a tail that lies on the thigh, a jaw and the throat, an upper arm and the ribs. Returns (n, bones), rows sum to 1."""
     A, B, r = np.asarray(A, float), np.asarray(B, float), np.asarray(r, float)
     u = B - A
     W = np.zeros((len(v), len(A)))
@@ -196,7 +290,7 @@ def weights(v, f, A, B, r, soften=8, sharp=4., only=None):
         t = np.clip(((v - A[b]) @ u[b]) / max(u[b] @ u[b], 1e-12), 0, 1)
         W[:, b] = np.linalg.norm(v - A[b] - t[:, None] * u[b], axis=1) / r[b]
     W = np.exp(-sharp * (W - W.min(1, keepdims=True)) * 2)
-    for b, m in (only or {}).items():
+    for b, m in (never or {}).items():
         W[m, b] = 0
     W /= W.sum(1, keepdims=True)
     L = around(f, len(v))
@@ -230,6 +324,12 @@ def pose(v, f, w, rest, now, full=8, stretch=True):
     if len(now) > 3:
         e = frame(A, B, now[3])
         wring = np.unwrap(np.arctan2((e[..., 1] * R[..., 2]).sum(-1), (e[..., 1] * R[..., 1]).sum(-1)), axis=0)
+    hinge = []                                                                            # joints: where one bone ends and the next begins, and the points both of them carry
+    for a in range(len(A0)):
+        for b in range(len(A0)):
+            if a != b and np.linalg.norm(B0[a] - A0[b]) < .02 * np.linalg.norm(B0[a] - A0[a]) and (u := np.flatnonzero((w[:, a] > .02) & (w[:, b] > .02))).size:
+                hinge.append((a, b, u, w[u, b] / (w[u, a] + w[u, b]), w[u, a] + w[u, b], v[u] - A0[b]))
+    Rfar = R if len(now) < 4 else e
     along = [np.clip(q[:, 0] / max(np.linalg.norm(B0[b] - A0[b]), 1e-12), 0, 1) for b, q in enumerate(local)]
     n = len(v)
     L = around(f, n)
@@ -259,6 +359,20 @@ def pose(v, f, w, rest, now, full=8, stretch=True):
                     c_, s_ = np.cos(wring[t, b] * along[b]), np.sin(wring[t, b] * along[b])
                     q = np.stack([q[:, 0], c_ * q[:, 1] - s_ * q[:, 2], s_ * q[:, 1] + c_ * q[:, 2]], 1)
                 x[u] += w[u, b][:, None] * (q @ R[t, b].T + A[t, b])
+        for a, b, u, s, both, m in hinge:                                                 # a mean of two turned places lies nearer the joint than either: the elbow falls in. Turn the point round the joint by its share instead
+            Ra, Rb = Rfar[t, a] @ R0[a].T, R[t, b] @ R0[b].T
+            C = Ra.T @ Rb
+            g = np.arccos(np.clip((np.trace(C) - 1) / 2, -1, 1))
+            if g < .02 or g > 3.1:
+                continue
+            ax = np.array([C[2, 1] - C[1, 2], C[0, 2] - C[2, 0], C[1, 0] - C[0, 1]]) / (2 * np.sin(g))
+            c_, s_ = np.cos(s * g)[:, None], np.sin(s * g)[:, None]
+            true = (m * c_ + np.cross(ax, m) * s_ + (m @ ax)[:, None] * ax * (1 - c_)) @ Ra.T
+            o = -(_u(A[t, a] - B[t, a]) + _u(B[t, b] - A[t, b]))
+            bent = np.linalg.norm(o)
+            h = np.clip(((_u(true) @ (o / max(bent, 1e-9))) + .15) / .5, 0, 1)            # on the side of the fold flesh is pressed, there the mean is right
+            h = 1 - np.clip(bent / .35, 0, 1) * (1 - h * h * (3 - 2 * h))
+            x[u] += (both * h)[:, None] * (true - ((1 - s)[:, None] * (m @ Ra.T) + s[:, None] * (m @ Rb.T)))
         if full:
             c = calm(x)
             x = c + np.einsum("nij,nj->ni", axes(c), small)
@@ -299,27 +413,60 @@ def swell(V, f, where, how):
     return out
 
 
+def work(V, f, v, rest, now, muscles, load=None, say=True, firm=.06):
+    """Muscles that live: each keeps its volume, so it is thick when it is short and thin when it is stretched, by itself, from the joints. muscles: {name: (bone it begins on, place at rest, bone it holds, place at rest, radius)}, the places as given to
+    `Flesh.muscle`. load: {name: (frames,) 0 to 1} for work without shortening (a leg that carries, a jaw that bites, a hand that squeezes): it goes hard and thicker by `firm` (.06 under fur or cloth, .3 on a bare lean limb at full strength: a muscle seen from inside gains a quarter to a third). V from `pose`, the rest as there. Returns the new skin.
+    A muscle spans the joint it moves: both its ends on one bone never change anything, and that is refused."""
+    A0, B0, S0 = (np.asarray(k, float) for k in rest)
+    A, B, S = (np.asarray(k, float) for k in now[:3])
+    R0, R = frame(A0, B0, S0), frame(A, B, S)
+    for name, (a, p, b, q, r) in muscles.items():
+        if a == b:
+            raise ValueError(f"work: {name} begins and ends on bone {a}: it moves nothing. Let it cross the joint")
+        p, q = np.asarray(p, float), np.asarray(q, float)
+        P = np.einsum("tij,j->ti", R[:, a], R0[a].T @ (p - A0[a])) + A[:, a]
+        Q = np.einsum("tij,j->ti", R[:, b], R0[b].T @ (q - A0[b])) + A[:, b]
+        long = np.linalg.norm(Q - P, axis=1)
+        if np.linalg.norm(B0[a] - A0[b]) < .02 * np.linalg.norm(B0[a] - A0[a]):           # on the outside of the fold it lies over the joint like a rope over a wheel: longer by its distance from the middle times the angle
+            m = p + np.clip(((B0[a] - p) @ (q - p)) / ((q - p) @ (q - p)), 0, 1) * (q - p) - B0[a]
+            Ra, Rb = R[:, a] @ R0[a].T, R[:, b] @ R0[b].T
+            ang = np.arccos(np.clip((np.einsum("tij,tij->t", Ra, Rb) - 1) / 2, -1, 1))
+            o = -(_u(A[:, a] - B[:, a]) + _u(B[:, b] - A[:, b])) + (_u(A0[a] - B0[a]) + _u(B0[b] - A0[b]))
+            long = np.where(((Ra + Rb) @ m * o).sum(1) > 1e-9, np.linalg.norm(q - p) + np.linalg.norm(m) * ang, long)
+        thick = np.clip((np.linalg.norm(q - p) / np.maximum(long, 1e-9)) ** .5, .8, 1.3)
+        how = r * (thick - 1 + (0 if load is None else firm * np.asarray(load.get(name, 0.)) * np.ones(len(V))))
+        t = np.clip(((v - p) @ (q - p)) / ((q - p) @ (q - p)), 0, 1)
+        off = np.linalg.norm(v - p - t[:, None] * (q - p), axis=1) / (2.1 * r)
+        side = np.clip(1 - off, 0, 1)
+        side = side * side * (3 - 2 * side) * np.sin(np.pi * t) ** .7
+        V = swell(V, f, side / max(side.max(), 1e-9), how)
+        if say:
+            print(f"work, {name}: {100 * (thick.min() - 1):+.0f} to {100 * (thick.max() - 1):+.0f} % thick")
+    return V
+
+
 def near(v, c, r):
     """A soft patch for swell and jiggle: 1 at c, 0 at r away (one number, or three for an egg)."""
     d = np.clip(1 - np.linalg.norm((np.asarray(v, float) - c) / r, axis=1), 0, 1)
     return d * d * (3 - 2 * d)
 
 
-def lie_on(V, floor=0., spread=.6, soft=.004):
+def lie_on(V, floor=0., spread=.6, soft=.004, thick=None):
     """Flesh that carries weight goes flat and wide: every point below the floor is lifted onto it, and what was below goes out to the sides. floor: a height or a function of (n, 2) places giving heights (a stone, a stair, a seat). soft: how gently it lands, in your unit.
-    Without it a paw is a ball that dips into the ground, a seat is a shape that stops at a chair. Bones stay where they were: if more than a third of a sole goes under, mend the movement."""
+    Without it a paw is a ball that dips into the ground, a seat is a shape that stops at a chair. Bones stay where they were: if more than a third of a sole goes under, mend the movement.
+    thick: how deep something may sink into it and still be lifted. Give it for whatever has an underside (a seat, a shelf, a branch, a bed): what is further below than that is beneath it, like the calves under a chair, and stays there."""
     V = np.asarray(V, float).copy()
     h = (lambda p: np.full(len(p), float(floor))) if np.isscalar(floor) else floor
     for x in V:
         g = h(x[:, :2])
         d = x[:, 2] - g
-        k = np.flatnonzero(d < soft)
+        k = np.flatnonzero(d < soft) if thick is None else np.flatnonzero((d < soft) & (d > -thick))
         if not len(k):
             continue
         deep = np.maximum(-d[k], 0)
         x[k, 2] = g[k] + soft * np.exp(np.minimum(d[k] / soft - 1, 0))
         if spread and deep.max() > 0:
-            i = np.flatnonzero(d < 2 * deep.max())
+            i = np.flatnonzero((d < 2 * deep.max()) & (d > -np.inf if thick is None else d > -thick))
             q = np.floor(x[i, :2] / .12 / max(np.ptp(x[:, 2]), 1e-9)).astype(int)                  # each foot by itself, by where it stands
             _, n = np.unique(q, axis=0, return_inverse=True)
             n = np.ravel(n)
@@ -413,6 +560,39 @@ def sheet(E, thick, fine=4, rim=.0, swell=.0, seed=0):
     side = np.stack([ring, nx, nx + m, ring + m], -1)
     f = np.concatenate([top, top[:, ::-1] + m, side])
     return V[0].copy(), f, V, np.tile(np.stack([s, t], -1).reshape(-1, 2), (2, 1))
+
+
+def girth(V, v, w, rest, now, joints, least=.78, say=True):
+    """Do the joints keep their thickness when they bend or turn? Plain weights let the outside of a folded elbow or knee fall in, and wring a turned wrist like a sweet's paper.
+    V (frames, points, 3) the skin, v at rest, w the weights, rest and now as in `pose`. joints: {name: (bone before, bone after)}. For each: how far the outer half of the ring round the joint stands from its middle, as a share of the same at rest, in the
+    frame where it is least. The inner side is left out: flesh there is meant to be pressed. Works for cloth as well (give the sleeve and its weights)."""
+    A0, B0 = (np.asarray(k, float) for k in rest[:2])
+    A, B = (np.asarray(k, float) for k in now[:2])
+    V, v, res, good = np.asarray(V, float), np.asarray(v, float), {}, True
+    for name, (a, b) in joints.items():
+        J0, u = B0[a], _u(_u(B0[a] - A0[a]) + _u(B0[b] - A0[b]))
+        m = v - J0
+        own = w[:, a] + w[:, b] > .8
+        r0 = np.linalg.norm(m - (m @ u)[:, None] * u, axis=1)
+        near = own & (np.abs(m @ u) < .5 * np.median(r0[own & (np.abs(m @ u) < r0)]))
+        near = np.flatnonzero(near)
+        if len(near) < 8:
+            raise ValueError(f"girth: only {len(near)} points round {name}; give a finer skin or check the bones")
+        D0, now_ = np.linalg.norm(m[near], axis=1), []
+        for t in range(len(V)):
+            q = V[t, near] - B[t, a]
+            o = -(_u(A[t, a] - B[t, a]) + _u(B[t, b] - A[t, b]))
+            k = np.ones(len(near), bool)
+            if np.linalg.norm(o) > .35:                                                   # bent: the side away from the fold
+                R = frame(A[t, a], B[t, a], now[2][t][a]) @ frame(A0[a], B0[a], rest[2][a]).T
+                k = (m[near] @ R.T) @ _u(o) > .3 * D0
+            now_.append(float(np.median(np.linalg.norm(q[k], axis=1) / D0[k])) if k.sum() > 3 else 1.)
+        j = int(np.argmin(now_))
+        res[name] = (now_[j], j)
+        good &= now_[j] >= least
+        if say:
+            print(f"girth, {name}:", "ok" if now_[j] >= least else "MEND", f"keeps {now_[j]:.2f} of its thickness at worst (frame {j}); at least {least}")
+    return bool(good), res
 
 
 def check(V, f, v=None, say=True):
