@@ -16,6 +16,10 @@ Do this for every hard part, before the first line of code, and again when a jud
 
 Then build only what is left. One line in the hand-over: what was found, what was taken, what was turned down.
 
+## A reference somebody sends
+First ask **what it is**: a page that runs, an offline film, or a generated video. The label on a post is not proof. Step through it at quarter seconds and look for things that melt into one another, near things that stay painted instead of gaining detail, a place that turns into another place, a mirror image with parts the original lacks, and no link to anything that runs. A generated clip teaches the eye (hour, framing, what answers whom) and nothing about method, cost or what a prompt can do.
+Tell the person which it is, in one line, and what of it can live in a browser. Then build that, and never present a clip as a live scene.
+
 ## Large to small
 Size and place, then light, then big surfaces, then small shapes, then wear, then life. Never two levels at once. At each level ask "would a stranger already know what this is?". If not, the next level will not help.
 

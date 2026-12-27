@@ -21,6 +21,15 @@ Write the rules its real builders follow, from pictures of that land and time, o
 - Far land and sky are one: both end in the colour of the air.
 - `Field`: the world from above as a grid gives sky shade, lamp light, collisions and the map from one pass.
 
+## A way without an end
+A road, a river, a corridor to travel for as long as one likes: build one length of it, cut it into tiles, and let each tile hop one length ahead once it lies behind the eye. When the traveller has gone one length, move everything back by exactly that length, or numbers grow and the picture trembles.
+- What moves back with them: the camera **and its memory** (where it lagged, last positions), particles that keep their birthplace, animals, anything that smooths over time.
+- What must not notice: every pattern read from a world position (stains, noise) and every haze that depends on height. Read them from the tile's own coordinates.
+- Check it: two pictures, one step before the hop and one after. They must look like neighbours. Ours showed the plaster stains jumping and the air growing thicker, and nobody would have found it by riding.
+
+## The place answers who passes
+Where somebody moves through a place, one shared value says **where they are and how fast**, with a second one that lags behind. Everything that would notice reads it: birds go up from near to far, each a little late; leaves and washing swing after them; water leaves the wheels by speed, turn and how wet it is just there; heads follow. Choose what would notice in this place. In a quiet or lifeless one it may be dust, or nothing.
+
 ## Land
 On land like ours: large shapes by few octaves, then erosion marks (ridges, gullies, flats where water settles), then small detail in the shader. Steep is rock, flat is earth and grass, low is wet. Mix by height and slope with a ragged edge. Shores have a wet band. The ready `TerrainGenerator`, `TreeGenerator`, `ForestGenerator` and `CityGenerator` add-ons are good starts, not finished places.
 

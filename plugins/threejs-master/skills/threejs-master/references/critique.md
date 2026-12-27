@@ -25,6 +25,12 @@ You have seen it too often. Give a fresh helper only the pictures and the ask, n
 
 A critic is a witness, not a judge: one reading moves by a point or more, and it can mix up what it saw in which picture. Trust what two of them name, or what you can see yourself once it is pointed out.
 
+**Measure what it claims about movement before you change anything.** A critic wrote that a rider "barely moves"; the bones showed hips travelling almost 60 cm sideways and 20 cm in height. The strip had caught the one second between two turns. So a strip covers a **whole act and its return**, with the times written under it, and a claim about size, speed or distance is checked in the numbers.
+
+**A repair is a new thing to judge.** Seats drawn behind car windows, to give them depth, became cartoon eyes. Look at each repair by itself, at once, and throw it out if it draws more attention than the fault did.
+
+**Two judges name the same fault, and a turn of the numbers does not mend it: stop turning.** Take one layer out at a time and look at the same corner enlarged. Two rounds of colours and edges did nothing for our puddles; taking the mirror out, then the ripple, showed the cause in two pictures.
+
 ## A score alone teaches nothing
 A number says who won. The work gets better only from why. Ask for this, in these words, and send back an answer that lacks it:
 

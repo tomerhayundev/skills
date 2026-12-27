@@ -18,7 +18,7 @@ A tall frame needs a wider lens or more distance, the subject higher, the words 
 - As a rule nothing starts or stops dead: springs, not linear moves. A machine, a stop-motion look or a hard comic snap does, on purpose.
 - **Whose eye is it?** Somebody's (a rider, a cameraman): it has weight, is late into a turn, leans, and a handheld unrest of 2 to 9 percent of the frame a second is alive; above 12 it is rushed. Nobody's (a product, a diagram, a strategy map): it is perfectly calm, and any unrest is a fault.
 - **A hit pushes the camera once, away from the blow, and it swings back.** Random rattling reads as a fault.
-- Speed is told by near things rushing past, a wider lens and a smear at the rims (`fin.u.rush`), not by a higher number.
+- Speed is told by near things rushing past, a wider lens and a smear at the rims (`fin.u.rush`), not by a higher number. Keep the smear small (about 0.025 at top speed): it takes few samples, and more of it turns railings and windows into rows of dots.
 - In first person, bob comes from distance travelled, not from time. Keep the horizon calm; big roll makes people ill.
 
 ## Cuts and one long move

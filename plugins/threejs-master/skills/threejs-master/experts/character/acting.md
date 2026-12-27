@@ -24,6 +24,13 @@ The rules below are for living bodies that move as they would. A robot, a puppet
 
 **Drawn time**, for a look borrowed from drawn film: hold the body's pose at 12 a second and let the effects and the camera run at full rate. Not for a figure the visitor steers: there it feels like stutter. A heavy hit may stop the world for 3 to 6 frames.
 
+## Somebody who rides (board, bike, horse, sled, boat)
+- **The ride comes first, the body second.** Let speed, turn, slope, grip and bumps be worked out alone, tried with a box, then pose the body from them: lean from the pull of the turn, crouch from speed and bumps, arms late and against it. A pose played by itself on top of a moving thing is a doll on a trolley.
+- **Balance is measured along the pull they feel**, not straight down: in a turn that is down plus outwards. Turn the check by that angle, or a good lean fails it.
+- Contacts are measured on the thing ridden, not on the ground. A foot that pushes off stands still **on the ground** while the ride moves on.
+- When the legs are too short for the wish, the hips come down; when the ankle is at its end, the heel lifts. Neither foot nor board is allowed to float.
+- **Shape the clothes in the pose that is seen most.** Trousers and jacket modelled standing and bent into a crouch come out as pipes; modelled in the crouch, with the folds where that pose presses, they hold.
+
 ## Bodies that are not people
 Look up how the animal drives itself; that is the whole movement.
 - **Fish and snakes**: a wave runs from head to tail and grows on the way; the head hardly moves. Faster swimming is a faster wave, not a wider one. They turn by bending into the curve, glide between strokes, and hover with small fins. They notice, turn an eye, then go.

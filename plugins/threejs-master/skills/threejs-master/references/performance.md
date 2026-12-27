@@ -26,6 +26,11 @@ Halve the pixel ratio (`?ratio=0.5`). Much faster: the card is drawing too many 
 | hitches | shaders built late (see below), garbage, big uploads in one frame |
 | memory | texture sizes, KTX2, disposal |
 
+**Count how often the scene is drawn.** Every shadow ring and every mirror draws it once more. In a street with several shadow rings and a wet road, most of the draws can be for pictures nobody looks at directly.
+- Small things cast no shadow, thin things only near by. Compare two pictures: in our street nothing could be seen of the difference.
+- **A mirror looks at stand-ins**: the same shapes on a layer of their own, one plain material, no lamps, no shadows, with a sun and a sky worked out in one line. Drawn with the real materials, a mirror also doubles the shaders to build. With thinner meshes, 8.5 million triangles became 4.7 and the picture looked the same.
+- Take care that the stand-ins get some sky light, or every shaded side mirrors black.
+
 Keep updating a shadow only when something in it moved. Do not `traverse` in the loop. Do not read pixels back from the card in the loop.
 
 ## Loading
