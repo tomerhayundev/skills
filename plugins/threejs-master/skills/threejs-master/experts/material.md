@@ -29,7 +29,7 @@ Roughness before colour. Two things of the same colour are told apart by how the
   - Sun and leaf shadows were drawn on the water as on earth. Clear water hardly shows them: colour nearly black, and a small constant floor of light so that it never goes black.
   - The edge was a ragged fringe. Water lies level: a smooth outline, with the wide soft zone in the damp ground around it.
 - **Panes and car paint in a street** need something with an edge to mirror. A soft sky alone turns glass into grey card. If no real reflection is affordable, work one out in the shader: ground, a row of roofs of unequal height, bright sky above, bent a little across the pane, darker towards one side.
-- **Water**: colour by depth, foam that is born at contact, carried, torn and gone, a wet band on what it touches. Ripples smaller than a pixel become roughness.
+- **Water** that lies on land and moves (sea, shore, river, pond): `water.md`. Ripples smaller than a pixel become roughness.
 - **Under water**: red fades first with distance, then everything goes to the water's own colour; by day and near the surface light comes from above only, with moving nets of it on the ground and on backs, and seen from below the surface is a mirror with one bright round window overhead. Deep down there is none of that: only what glows by itself or is carried along. Fine specks drifting make it a volume.
 - **Thin film, pearl, oil**: `iridescence` with thickness that changes over the surface. A little.
 

@@ -26,9 +26,10 @@ Plain modules, no build step of their own. Needs `three` 0.188 or a version you 
 | `sheet.js` | `sheet(host, { rows, yaw })`: one part, large, from every side in every state; the page for the character gate. Each thing with its middle at its origin; `tall` is the height of a row with hair and hat |
 | `toon.js` | `ToonMaterial({ color, shade, lit, lamp })`, `outline(mesh, { width, color, back })` (`back` in metres: folds shallower than that get no line, 0.012 for a head), `ink`, `faceLight` for drawn faces |
 | `fx.js` | `Fx.emit`: glow, puff, spark, ring, star; any second can be drawn again; `floor` keeps puffs from being cut by the ground |
+| `water.js` | `heights` (land and rocks as a map from above), `Shallows` (water on a grid that breaks, runs up, drains, carries foam; `update run reset poke wet`), `waterSheet` (its look; `far` for the open sea outside), `sprayOf` (drops), `rippleSheet`. Cannot curl over or fall. How and when: `experts/water.md` |
 | `scatter.js` | `Scatter`: many copies in squares with levels |
 | `field.js` | `Field`: the world from above: sky shade, lamp light, collisions, map |
-| `input.js` | `Input`: keys, mouse, touch, pads as wishes |
+| `input.js` | `Input`: keys, mouse, touch, pads as wishes. A finger steers (`x`, `y`) unless you say `{ stick: false }`: needed with `Orbit`, or a phone cannot turn the scene while the mouse can |
 | `sound.js` | `Sound.air`, `Sound.thump`, mute |
 | `meter.js` | the numbers |
 | `rand.js` | `rng(seed)`, noise, `damp`, `smooth`, `remap` |

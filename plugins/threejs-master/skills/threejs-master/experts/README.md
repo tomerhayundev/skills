@@ -4,7 +4,8 @@
 - `stage`: renderer, first picture, loop, tiers, touch, disposal
 - `light`: day and night, studio, shadows, baked
 - `clear`: glass, drinks, ice, bottles, gems, things to eat and drink
-- `material`: metal, wood, ceramic, skin, cloth, leaves, wet, water, film; shaders in TSL
+- `material`: metal, wood, ceramic, skin, cloth, leaves, wet, film; shaders in TSL
+- `water`: sea, shore, river, pond: which body to build, movement, foam, colour, where it meets land
 - `camera`: framing, phone and desk, movement, cuts, scroll stories, orbit
 - `character/`: a folder with its own router and **the gate every character passes**: anatomy and clothes, face, eyes, mouth, hair, hands, acting
 - `effects`: the four parts, the one moment, how to make them, safety

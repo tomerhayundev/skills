@@ -31,7 +31,7 @@ A road, a river, a corridor to travel for as long as one likes: build one length
 Where somebody moves through a place, one shared value says **where they are and how fast**, with a second one that lags behind. Everything that would notice reads it: birds go up from near to far, each a little late; leaves and washing swing after them; water leaves the wheels by speed, turn and how wet it is just there; heads follow. Choose what would notice in this place. In a quiet or lifeless one it may be dust, or nothing.
 
 ## Land
-On land like ours: large shapes by few octaves, then erosion marks (ridges, gullies, flats where water settles), then small detail in the shader. Steep is rock, flat is earth and grass, low is wet. Mix by height and slope with a ragged edge. Shores have a wet band. The ready `TerrainGenerator`, `TreeGenerator`, `ForestGenerator` and `CityGenerator` add-ons are good starts, not finished places.
+On land like ours: large shapes by few octaves, then erosion marks (ridges, gullies, flats where water settles), then small detail in the shader. Steep is rock, flat is earth and grass, low is wet. Mix by height and slope with a ragged edge. Shores have a wet band (`water.md`). The ready `TerrainGenerator`, `TreeGenerator`, `ForestGenerator` and `CityGenerator` add-ons are good starts, not finished places.
 
 ## Plants
 Grow where they would: in groups, by water, away from feet, bigger in the open. Trees need a trunk that divides, crowns with holes, and normals that point out of the crown. Grass is blades near, tufts in the middle, colour far, and its colour is the ground's. Wind is a wave that travels over the field, not each blade shaking by itself.

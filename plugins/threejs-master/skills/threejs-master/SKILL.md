@@ -6,7 +6,7 @@ description: Use when someone asks for anything three-dimensional that lives in 
 # three.js master
 
 Real-time 3D in the browser that people believe, enjoy using, and can run on their phone.
-**Version 0.1.3, BETA.** Written against three.js 0.188 (r188). Check the installed version first: `references/api-r188.md`.
+**Version 0.1.4, BETA.** Written against three.js 0.188 (r188). Check the installed version first: `references/api-r188.md`.
 
 What beta means here, and what to tell the person when it touches their ask: speed was measured on a desk card only, never on a real phone; a drawn face made in code is good from the front and still weak in profile and with the mouth open, and a fist filling the picture is weak too; realistic people need a model file; the sounds were never judged by ear. In blind tests on three subjects, work made with this skill had the better light and materials and still did not win reliably. So look at the result yourself, harder than usual.
 
@@ -22,13 +22,14 @@ Read `experts/method.md` for every job. Then only the experts the job needs, usu
 |---|---|
 | any scene: set-up, loop, sizes, tiers, disposal | `experts/stage.md` |
 | a sun, a night, a studio, a mood | `experts/light.md` |
-| surfaces, shaders, skin, wet things, water | `experts/material.md` |
+| surfaces, shaders, skin, wet things | `experts/material.md` |
+| a sea, waves, a shore, a river, a pond, foam, spray | `experts/water.md` |
 | glass, a bottle, a drink, ice, a gem, a globe or tank with a world in it; anything to eat or drink | `experts/clear.md` |
 | framing, scroll stories, rides, first person, cuts | `experts/camera.md` |
 | people, animals, fish, birds, robots, a face, a hand, clothes, walking, fighting | `experts/character/README.md`, then the parts it names |
 | fire, smoke, sparks, magic, explosions, crowds of points | `experts/effects.md` |
 | keys, touch, drag, physics, sound, a game | `experts/interaction.md` |
-| towns, land, plants, sea, rooms, anything big | `experts/world.md` |
+| towns, land, plants, rooms, anything big | `experts/world.md` |
 | a GLB, a scan, a Blender file, textures, file size | `experts/assets.md` |
 | the picture after drawing: glow, contact shade, grade | `experts/finish.md` |
 | a look that is not realism, or a mixed one | `experts/style.md`, always as well as the subject's own expert |

@@ -25,3 +25,4 @@ export * from './sound.js';
 export * from './bare.js';
 export * from './clear.js';
 export * from './inset.js';
+export * from './water.js';
