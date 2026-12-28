@@ -281,15 +281,15 @@ def beside(ours, study, far=1.6, say=True):
 
 
 def spring(x, dt, f, z=.6, start=None):
-    """What a weight does that is pulled towards x: f times a second is how fast it can answer, z how soon it calms (.2 rings, .6 passes once, 1 never passes)."""
+    """What a weight does that is pulled towards x: f times a second is how fast it can answer (a number, or one per step of time), z how soon it calms (.2 rings, .6 passes once, 1 never passes)."""
     x = np.asarray(x, float)
     flat = x.ndim == 1
     x = x[:, None] if flat else x
-    w, y = 2 * np.pi * f, np.empty_like(x)
+    W, y = 2 * np.pi * np.broadcast_to(np.asarray(f, float), (len(x),)), np.empty_like(x)
     p, v = (x[0] if start is None else np.asarray(start, float)).copy(), np.zeros(x.shape[1])
-    n = max(1, int(np.ceil(w * dt / .3)))
+    n = max(1, int(np.ceil(W.max() * dt / .3)))
     h = dt / n
-    for i in range(len(x)):
+    for i, w in enumerate(W):
         y[i] = p
         for _ in range(n):
             v = v + h * (w * w * (x[i] - p) - 2 * z * w * v)
@@ -728,15 +728,18 @@ GAITS = dict(walk=((0, .5, .75, .25), .65), trot=((0, .5, .5, 0), .5), gallop=((
 
 def gait(c, path, homes, stride, phase, down=.6, lift=.12, ground=lambda x, y: 0 * x, least=None, uneven=.06, carried=(), seed=0, trail=0., past=0., skids=(), leg=None, change=.5):
     """Legs with a rhythm, for whatever runs, trots, gallops, scuttles: steps() is for careful feet, gait() for quick ones.
-    path: (n, 4) x, y, z, heading for every c.t. homes: (legs, 2), x ahead. stride: way per full cycle (a number, or one value per c.t; longer when it is faster), so the beat follows from the speed.
+    path: (n, 4) x, y, z, heading for every c.t. homes: (legs, 2), x ahead, or (n, legs, 2) when the track changes on the way (a walker's feet run on two lines, a runner's on one). stride: way per full cycle (a number, or one value per c.t; longer when it is faster), so the beat follows from the speed.
     phase: 0..1 per leg, or the gaits by name as they follow each other, [(0, 'walk'), (1.2, 'gallop'), (3.1, 'walk')] (move.GAITS; from that second on, over 'change' seconds; 'down' then comes with them),
-    or one row per c.t. Legs take a stride or two to find a new order, as real ones do. down (a number or one per c.t): share of the cycle a foot stands (.6 walk, .5 trot, .3 run: below 1 / groups there is a moment in the air). least: slowest beat a second while it moves at all (default .8, and slower for a leg over 30 cm when 'leg' is given in metres: .45 / sqrt(leg), an elephant .33).
+    or one row per c.t. Legs take a stride or two to find a new order, as real ones do. down (a number or one per c.t): share of the cycle a foot stands (.6 walk, .5 trot, .3 run: below 1 / groups there is a moment in the air). lift: a number, or one per c.t. least: slowest beat a second while it moves at all (default .8, and slower for a leg over 30 cm when 'leg' is given in metres: .45 / sqrt(leg), an elephant .33).
     leg: the leg's length: no foot can stand longer than its leg reaches (about its own length of way), so 'down' is cut to that at speed. Give it for whatever runs.
     trail, past (a number, or one per leg): how a foot swings. trail 0..1: it hangs behind before it comes forward (hind legs of a gallop .8, trot .2); past: it reaches beyond its landing place and comes back, share of the way it swings (fore legs of a gallop .12).
     skids: [(leg, second, metres, took)] a foot that slides on while it stands, quick at first and dying: brakes. Tell audit(slides=...) the same frames.
     A foot lands where its home will be in the middle of its stand and stays there. It only stops when every foot is down. carried: legs held up. Returns feet (n, legs, 3), load (n, legs), phase (n,).
     A thing that is already on its way in the first frame has been on its way before it: two cycles are run in front and cut off."""
     path, homes = np.asarray(path, float), np.asarray(homes, float)
+    H = homes if homes.ndim == 3 else np.broadcast_to(homes, (len(path),) + homes.shape)        # where each leg belongs, at every moment
+    high_ = np.broadcast_to(np.asarray(lift, float), (len(path),))
+    homes = H[0]
     if len(np.shape(phase)) == 2 and isinstance(phase[0][1], str):
         ph, dn = np.zeros((len(path), len(homes))), np.zeros(len(path))
         for j, (at, name) in enumerate(phase):
@@ -760,7 +763,7 @@ def gait(c, path, homes, stride, phase, down=.6, lift=.12, ground=lambda x, y: 0
         class Before:
             dt, _warm = c.dt, True
         far = np.r_[np.full(m, np.ravel(stride)[0]), stride] if np.ndim(stride) else stride
-        F, load, P = gait(Before, np.r_[early, path], homes, far, np.r_[np.repeat(phase[:1], m, 0), phase], np.r_[np.full(m, down[0]), down], lift, ground, least, uneven, carried, seed, trail, past,
+        F, load, P = gait(Before, np.r_[early, path], np.r_[np.repeat(H[:1], m, 0), H], far, np.r_[np.repeat(phase[:1], m, 0), phase], np.r_[np.full(m, down[0]), down], np.r_[np.full(m, high_[0]), high_], ground, least, uneven, carried, seed, trail, past,
                           [(l, b + m * c.dt, *q) for l, b, *q in skids])
         return F[m:], load[m:], P[m:]
     n, L, r = len(path), len(homes), np.random.default_rng(seed)
@@ -775,7 +778,7 @@ def gait(c, path, homes, stride, phase, down=.6, lift=.12, ground=lambda x, y: 0
     def home(i, l):
         i = int(np.clip(i, 0, n - 1))
         a = path[i, 3]
-        x, y = homes[l]
+        x, y = H[i, l]
         X = path[i, 0] + x * np.cos(a) - y * np.sin(a)
         Y = path[i, 1] + x * np.sin(a) + y * np.cos(a)
         return np.array([X, Y, float(ground(X, Y))])
@@ -786,11 +789,11 @@ def gait(c, path, homes, stride, phase, down=.6, lift=.12, ground=lambda x, y: 0
             q = 0.
         for i in range(n):
             if l in carried:
-                F[i, l], load[i, l] = home(i, l) + (0, 0, 2 * lift), 0
+                F[i, l], load[i, l] = home(i, l) + (0, 0, 2 * high_[i]), 0
                 continue
             u = q - np.floor(q)
             if fly is None and beat[i] > 0 and (u >= down[i] or leg is not None and u > .1 and np.linalg.norm((foot - home(i, l))[:2]) > .75 * leg):      # its time is over, or the body has left it behind                             # it lifts; where will its home be in the middle of the next stand?
-                fly = (u, np.floor(q) + 1, foot.copy(), np.r_[r.uniform(-1, 1, 2) * uneven * size * .4, 0], lift * r.uniform(.8, 1.2))
+                fly = (u, np.floor(q) + 1, foot.copy(), np.r_[r.uniform(-1, 1, 2) * uneven * size * .4, 0], high_[i] * r.uniform(.8, 1.2))
             if fly is not None:
                 u0, full, p, miss, high = fly
                 e = home(np.searchsorted(P, P[i] + max(full - q, 0) + .5 * down[i]), l) + miss                          # aimed anew all the way: the body may brake or turn while the foot is in the air
@@ -819,7 +822,7 @@ def gait(c, path, homes, stride, phase, down=.6, lift=.12, ground=lambda x, y: 0
 def soles(c, F, load, way, size, stand=25., peel=65., hang=25., reach=3., off=.5, heel=True, late=1.3):
     """The last short piece of a leg, between the ankle (or wrist) and the ground: a foot, a paw, a hoof with its pastern. Without it a leg ends in a stick.
     F, load: one foot, (n, 3) and (n,), from gait() or steps(); it is the place of the ball of the foot, the part that leaves last. way: heading in radians, (n,) or a number. size: length from the ball to the ankle.
-    peel and hang may be (n,): a slow or an old walker peels less, step by step.
+    peel, hang, reach, off and late may be (n,): each step takes them at the moment it leaves or lands (a slow or an old walker peels less; whoever breaks into a run rolls off as a runner from that step on).
     Angles in degrees between that piece and the ground, seen from the ball backwards. stand: while it carries (a person 25: the heel is down, the ankle a hand's breadth up; a dog's front paw 55, its hind one 40, a horse's pastern 50). peel: as it leaves,
     the ankle rises over the ball during the last share 'off' of the stand (people .5: the heel leaves as soon as the hip has passed over it; too late and the body has to dip for the leg behind; a gallop .5). hang: added in the air just after leaving, when it folds and trails (a dog's front paw 80 at a gallop). reach: just before it lands.
     heel=True (people, bears): it lands on the heel with the ball still up, and the ball comes down after it; False (dogs, cats, horses, a runner on his toes): ball first, reach 25 to 35.
@@ -828,13 +831,13 @@ def soles(c, F, load, way, size, stand=25., peel=65., hang=25., reach=3., off=.5
     from .act import pchip
     F, on = np.asarray(F, float), np.asarray(load) > .5
     n, a = len(F), np.full(len(F), float(stand))
-    Pe, Ha = np.broadcast_to(np.asarray(peel, float), (n,)), np.broadcast_to(np.asarray(hang, float), (n,))   # each step takes them at the moment it leaves
+    Pe, Ha, Re, Of, La = (np.broadcast_to(np.asarray(x, float), (n,)) for x in (peel, hang, reach, off, late))   # each step takes them at the moment it leaves or lands
     ss = lambda x: np.clip(x, 0, 1) ** 2 * (3 - 2 * np.clip(x, 0, 1))
     runs = _runs(on)
     usual = np.median([e - b for b, e in runs]) if runs else 1
     for j, (b, e) in enumerate(runs):
         m = e - b
-        peel = Pe[min(e, n - 1)]
+        peel, off, late, reach = Pe[min(e, n - 1)], Of[min(e, n - 1)], La[min(e, n - 1)], Re[b]
         if e < n:                                                                      # it leaves: the ankle comes up over the ball
             k = np.arange(b, e)
             a[b:e] = stand + (peel - stand) * ss((k - (e - off * max(m, .5 * usual))) / max(off * max(m, .5 * usual), 1)) ** late
@@ -844,14 +847,14 @@ def soles(c, F, load, way, size, stand=25., peel=65., hang=25., reach=3., off=.5
             a[b:b + len(w)] += (reach - stand) * w
     for (b0, e0), (b1, e1) in zip(runs, runs[1:]):
         u = (np.arange(b1 - e0) + .5) / max(b1 - e0, 1)
-        peel, hang = Pe[e0], Ha[e0]
+        peel, hang, reach = Pe[e0], Ha[e0], Re[b1]
         a[e0:b1] = np.interp(u, [0, 1], [peel, reach]) if b1 - e0 < 4 else pchip((0, .3, .72, 1), (peel, peel + hang, .5 * (stand + reach) + .25 * hang, reach))(u)
     if runs and runs[-1][1] < n:
         e0 = runs[-1][1]
         peel, hang = Pe[e0], Ha[e0]
         a[e0:] = peel + (stand + .4 * hang - peel) * ss(np.arange(n - e0) * c.dt / .3)
     if runs and runs[0][0] > 0:
-        peel, hang = Pe[0], Ha[0]
+        peel, hang, reach = Pe[0], Ha[0], Re[runs[0][0]]
         b1 = runs[0][0]                                                                # the film opens in the middle of a swing
         gap = max([y[0] - x[1] for x, y in zip(runs, runs[1:])] or [usual])
         a[:b1] = pchip((0, .3, .72, 1), (peel, peel + hang, .5 * (stand + reach) + .25 * hang, reach))(np.clip(1 - (b1 - np.arange(b1)) / gap, 0, 1))
@@ -1674,6 +1677,29 @@ def through(limbs, bodies, fps, allow=.25, say=True):
     if say:
         print("move.through:", "PASS" if ok else "FAIL")
     return ok
+
+
+def footing(soles, load, ground, fps, size, near=.12, sinks=.10, say=True):
+    """Is there something under the part of the foot that carries? The heel can stand on the plank, the step or the rock while the ball, which has to push off next, stands on air: the foot does not slide, so no other check sees it.
+    soles: {name: (n, points, 3)} the UNDERSIDE of each foot, paw or hand at two points or more (heel, ball, both edges of a broad one), as it is drawn. load: {name: (n,)} from gait, steps or G["on"]. ground(x, y): the height of what is really drawn there, nan where it ends. size: the foot's length.
+    Asked only of the points that are down at that moment (the lowest of that foot): a heel that has risen needs nothing. near, sinks: how far above or in the ground still counts, in foot lengths. Returns {name: complaints}."""
+    out = {}
+    for name, P in soles.items():
+        P, on = np.asarray(P, float), np.asarray(load[name], float) > .5
+        g = np.array([[float(ground(x, y)) for x, y, _ in f] if o else [0.] * P.shape[1] for f, o in zip(P, on)])
+        down = P[:, :, 2] <= P[:, :, 2].min(1, keepdims=True) + near * size
+        gap = P[:, :, 2] - g
+        bad = {"over the edge, nothing under it": np.isnan(g), "in the air": gap > near * size, "in the ground": gap < -sinks * size}
+        out[name] = []
+        for what, x in bad.items():
+            hit = x & on[:, None] & (down | (what == "in the ground"))
+            for a, b in _runs(hit.any(1)):
+                if b - a >= max(2, round(.06 * fps)):
+                    much = "" if "edge" in what else f", up to {np.nanmax(np.abs(np.where(hit, gap, 0))[a:b]) / size:.2f} foot lengths"
+                    out[name].append(f"frames {a}-{b - 1}, point {'/'.join(str(i) for i in np.flatnonzero(hit[a:b].any(0)))}: {what}{much}")
+        if say:
+            print(f"footing, {name}: " + ("ok" if not out[name] else "MEND " + "; ".join(out[name])))
+    return out
 
 
 def turns(rots, fps, most=60., say=True):

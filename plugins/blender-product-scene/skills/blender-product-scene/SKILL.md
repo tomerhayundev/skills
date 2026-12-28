@@ -3,7 +3,7 @@ name: blender-product-scene
 description: Use when someone wants a picture of their product in a real-looking place rather than on a studio backdrop, made in Blender or 3D - on a table or shelf, by a window, hung on a door or wall, on a bathroom counter, outdoors in sun, snow or a night street, as in "show my soap on a kitchen table in morning light".
 ---
 
-<!-- Generated from blender-master 0.7.1 by scripts/sync.mjs. Do not edit here: change blender-master, then run the sync. fingerprint: 66c4a047a47d -->
+<!-- Generated from blender-master 0.7.2 by scripts/sync.mjs. Do not edit here: change blender-master, then run the sync. fingerprint: d5e14153e59b -->
 
 # Product in a place in Blender
 

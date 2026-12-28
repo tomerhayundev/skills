@@ -469,7 +469,7 @@ degrees. Open the source only when a line here is not enough.
 - `seen(read, eye, aim, size=1.0)` A distance read off a picture, as a distance in the scene.
 - `pace(xyz, fps, size=1.0, eye=None, aim=None)` How a point travels, in numbers that can be laid beside real footage.
 - `beside(ours, study, far=1.6, say=True)` Ours against the real thing.
-- `spring(x, dt, f, z=0.6, start=None)` What a weight does that is pulled towards x: f times a second is how fast it can answer, z how soon it calms (.2 rings, .6 passes once, 1 never passes).
+- `spring(x, dt, f, z=0.6, start=None)` What a weight does that is pulled towards x: f times a second is how fast it can answer (a number, or one per step of time), z how soon it calms (.2 rings, .6 passes once, 1 never passes).
 - `shift(x, dt, late)` (no note)
 - `follow(c, x, share=1.0, late=0.0, f=2.0, z=0.7)` A neighbour that is taken along: its share of the change, later, softer.
 - `drag(c, x, f=2.5, z=0.25, much=1.0)` What hangs on x and is thrown about by it (an ear, an aerial, a bag, hair): stays behind when x sets off, swings on when x stops.
@@ -512,6 +512,7 @@ degrees. Open the source only when a line here is not enough.
 - `tall(feet, loads, hips, reach, dt, still=0.12, rolls=0.09)` How high may the body be so that every standing leg still reaches its foot? feet: (n, legs, 3), loads: (n, legs), hips: (n, legs, 3) where each leg hangs on the body as it is now, reach: length of the leg when it stands (one number or one per leg): for a person about .995 of its bones, for pillars ...
 - `apart(p, q, a, b)` Nearest way between two straight pieces p-q and a-b, each (n, 3): (n,).
 - `through(limbs, bodies, fps, allow=0.25, say=True)` Does an arm, a leg, a tail or a held thing go through the body, the head or another limb? The commonest fault that no speed shows: on its way from one place to the next a hand takes the short way, straight through the chest.
+- `footing(soles, load, ground, fps, size, near=0.12, sinks=0.1, say=True)` Is there something under the part of the foot that carries? The heel can stand on the plank, the step or the rock while the ball, which has to push off next, stands on air: the foot does not slide, so no other check sees it.
 - `turns(rots, fps, most=60.0, say=True)` Does a hand, a foot or a head flip? rots: {name: (n, 3, 3) turns in the world, as drawn}.
 - `minds(rots, fps, real=None, step=8.0, most=1.6, say=True)` How often does a part change its mind? rots: {name: (n, 3, 3) turns in the world}, forward is +y, up +z in the part's own frame.
 - `home(rots, fps, before, after, most=14.0, say=True)` Does the body come home after a big act? rots: {name: (n, 3, 3) turns in the world}; before, after: (from, to) seconds of rest on both sides.

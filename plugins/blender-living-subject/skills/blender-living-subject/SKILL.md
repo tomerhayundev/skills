@@ -3,7 +3,7 @@ name: blender-living-subject
 description: Use when someone wants a living being that acts, made in Blender - an animal, a person, a creature or a mascot that walks, eats, plays, holds or throws something - as in "make a realistic video of a monkey eating a banana and throwing the peel in the bin" or "animate our mascot waving".
 ---
 
-<!-- Generated from blender-master 0.7.1 by scripts/sync.mjs. Do not edit here: change blender-master, then run the sync. fingerprint: c065b4b88627 -->
+<!-- Generated from blender-master 0.7.2 by scripts/sync.mjs. Do not edit here: change blender-master, then run the sync. fingerprint: 8b7be3a32ccd -->
 
 # A living subject that acts in Blender
 

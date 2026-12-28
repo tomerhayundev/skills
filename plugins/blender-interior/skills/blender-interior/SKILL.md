@@ -3,7 +3,7 @@ name: blender-interior
 description: Use when someone wants a room or a piece of furniture itself rendered in Blender or 3D - a living room, bedroom or kitchen picture, a chair, table or shelf design, a furniture render, or their own room rebuilt from a photo, as in "show how this sofa corner could look".
 ---
 
-<!-- Generated from blender-master 0.7.1 by scripts/sync.mjs. Do not edit here: change blender-master, then run the sync. fingerprint: 64b4ee8399ec -->
+<!-- Generated from blender-master 0.7.2 by scripts/sync.mjs. Do not edit here: change blender-master, then run the sync. fingerprint: 8b609db594dc -->
 
 # Interior and furniture in Blender
 

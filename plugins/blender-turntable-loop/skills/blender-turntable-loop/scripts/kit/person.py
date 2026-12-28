@@ -438,9 +438,8 @@ def go(c, p, xy, mood=0., look=None, arms=None, held=(), seed=0, uneven=.03, swi
     down = (.61 - .03 * np.clip(s - 1.2, -1, 1)) * (1 - run) + np.clip(.46 - .035 * s, .22, .4) * run
     off = p.hip * (1.05 - .75 * run)                                                     # a runner's feet land nearly on one line
     path = np.c_[xy, 0 * t, fwd]
-    o = float(np.median(off))
-    lead = .0 * k * (1 - float(np.median(run)))                                        # the middle of a walker's step lies under the hips: 27 cm ahead as it lands, 38 behind as it leaves
-    walk_ = lambda first: move.gait(c, path, [(lead, o), (lead, -o)], stride, np.stack([first, first + .5], 1), down=down, lift=float(np.median(.035 + .075 * run)) * k + .02 * k * max(mood, 0), uneven=uneven, seed=seed, least=.5, **({} if ground is None else dict(ground=ground)))
+    homes = np.stack([np.c_[0 * off, off], np.c_[0 * off, -off]], 1)                    # at every moment its own: who walks and then runs brings the feet onto one line as he starts to run, and apart again after it
+    walk_ = lambda first: move.gait(c, path, homes, stride, np.stack([first, first + .5], 1), down=down, lift=(.035 + .075 * run) * k + .02 * k * max(mood, 0), uneven=uneven, seed=seed, least=.5, **({} if ground is None else dict(ground=ground)))
     beat = np.zeros(n)                                                                   # phase added on the way: which foot goes first and when, and with which it arrives
     still = v < .15
     if still.any() and not still.all():                                                  # it sets off or stops on the way: that decides whether the body falls into its first step, and whether a foot is left behind at the end
@@ -450,7 +449,7 @@ def go(c, p, xy, mood=0., look=None, arms=None, held=(), seed=0, uneven=.03, swi
 
         def strain(F, on, i0, i1):
             """How far the standing feet are from under the body, and how far apart both, between two moments."""
-            d = [F[i0:i1, q, :2] - xy[i0:i1] - (1 - 2 * q) * np.median(off) * side_[i0:i1] for q in (0, 1)]
+            d = [F[i0:i1, q, :2] - xy[i0:i1] - (1 - 2 * q) * off[i0:i1, None] * side_[i0:i1] for q in (0, 1)]
             f_ = [np.linalg.norm(x, axis=1) * (on[i0:i1, q] > .5) for q, x in enumerate(d)]
             return max(f_[0].max(), f_[1].max()) + max((f_[0] + f_[1]).max() - .7 * L, 0)
         w9 = int(1.1 / dt)
@@ -462,16 +461,16 @@ def go(c, p, xy, mood=0., look=None, arms=None, held=(), seed=0, uneven=.03, swi
 
             def ends(q):
                 F, on = walk_(beat + q * ramp)[:2]
-                return strain(F, on, max(b0 - w9 // 2, 0), min(b0 + w9, n)) + 2 * max(np.linalg.norm(F[-1, u, :2] - xy[-1] - (1 - 2 * u) * np.median(off) * side_[-1]) for u in (0, 1))
+                return strain(F, on, max(b0 - w9 // 2, 0), min(b0 + w9, n)) + 2 * max(np.linalg.norm(F[-1, u, :2] - xy[-1] - (1 - 2 * u) * off[-1] * side_[-1]) for u in (0, 1))
             beat = beat + ramp * min(np.arange(-8, 8) / 16, key=lambda q: ends(q) + .05 * abs(q))
     F, on, ph = walk_(beat)
     ph = np.asarray(ph, float).reshape(-1) + beat
-    r_ = float(np.median(run))
+    r_ = run                                                                             # never one number for the whole take: a take may hold a walk and a run
     G = dict(F={}, on={}, way={}, ankle={}, ball={}, speed=v, run=run, phase=ph, heading=fwd)
     for q in (0, 1):
         g = 1 - 2 * q
         G["F"][q], G["on"][q], G["way"][q] = F[:, q], on[:, q], fwd + g * np.radians(7 - 4 * r_)
-        sprint = np.clip((np.median(s) - 5) / 2, 0, 1)
+        sprint = np.clip((s - 5) / 2, 0, 1)
         easy = G["easy"] = (1 - run) * np.clip(np.clip((1.15 - s) / .9, 0, 1) + .35 * p.old, 0, 1)            # slowly, or old: the foot hardly rolls off, it is lifted and put
         an, bl, a = move.soles(c, F[:, q], on[:, q], G["way"][q], p.foot, stand=13.9, peel=(60 - 27 * easy) + 4 * r_, hang=4 + 22 * r_, reach=-3 + 9 * r_ + 8 * sprint, off=.45 + .08 * (1 - r_), late=1.3 + 1.5 * (1 - r_))
         z = np.sin(np.radians(np.maximum(13.9 - a, 0)))
@@ -516,7 +515,7 @@ def go(c, p, xy, mood=0., look=None, arms=None, held=(), seed=0, uneven=.03, swi
     Rh = turn(deg + hy + .35 * turned, .55 * lean + 1.5 * np.cos(2 * w) * pace, -.45 * into - (2.6 - .8 * run) * pace * np.cos(w - mid) - 3.2 * leg + wob(.5, .5, 2))
     nod = (1.2 + 1.3 * run) * np.cos(2 * (w - mid) - .8)
     Rc = turn(deg + cy + turned + wob(.5, 1., 3) + 2.6 * idle[:, 3] + .3 * glance[:, 0], lean + nod + wob(.5, .8, 4) + 1.7 * idle[:, 2] - .9 * air, -into * .9 + 1.4 * pace * np.cos(w - mid) + 1.8 * leg + wob(.4, .6, 5))
-    look = np.zeros((n, 2)) + np.array([0, 5. - 3 * r_]) if look is None else np.asarray(look, float)
+    look = np.zeros((n, 2)) + np.stack([0 * r_, 5. - 3 * r_], 1) if look is None else np.asarray(look, float)
     turnto = np.degrees(np.interp(t + .35, t, fwd)) - deg                                # the head goes into a bend first
     Rd = turn(deg + turnto + glance[:, 0] + look[:, 0] + .12 * cy + wob(.7, 1.6, 6), look[:, 1] + glance[:, 1] + .25 * lean - .3 * nod + wob(.7, 1.1, 7), -.35 * into + wob(.5, .8, 8))
     sh = P + p.trunk * .96 * Rc[:, :, 2]
@@ -606,9 +605,12 @@ def go(c, p, xy, mood=0., look=None, arms=None, held=(), seed=0, uneven=.03, swi
                 miss = np.maximum(miss, np.where(G["on"][q] > .5, -d[:, 2] - np.sqrt(np.maximum(most ** 2 - flat ** 2, (.5 * most) ** 2)), 0))
             if miss.max() < .001:
                 break
-            m_ = np.hanning(int((.13 + r_ * 3. * float(np.median(stride / np.maximum(v, .3))) / 2) / dt) | 1)      # a runner stays low from step to step: coming up between them would need a longer fall than the step has time for
-            top = np.max(np.lib.stride_tricks.sliding_window_view(np.pad(miss, len(m_) // 2, "edge"), len(m_)), 1)
-            P[:, 2] -= np.convolve(np.pad(top, len(m_) // 2, "edge"), m_ / m_.sum(), "valid")
+            tops = []                                                                    # a runner stays low from step to step: coming up between them would need a longer fall than the step has time for; a walker does not
+            for wide_ in (0., 3. * float(np.median((stride / np.maximum(v, .3))[run > .5])) / 2 if (run > .5).any() else 0.):
+                m_ = np.hanning(int((.13 + wide_) / dt) | 1)
+                top = np.max(np.lib.stride_tricks.sliding_window_view(np.pad(miss, len(m_) // 2, "edge"), len(m_)), 1)
+                tops.append(np.convolve(np.pad(top, len(m_) // 2, "edge"), m_ / m_.sum(), "valid"))
+            P[:, 2] -= tops[0] * (1 - run) + tops[1] * run
         return P
     goes = (1 - run) * np.clip((v - .15) / .45, 0, 1)
 
