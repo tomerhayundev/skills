@@ -13,6 +13,9 @@ Give that folder to a **fresh sub-agent** with no other context: "Read index.md 
 says." When the host cannot start a sub-agent, run the critic yourself as a separate pass that reads only
 that folder, and say so to the user.
 
+For the screens of a product, put pictures of the running screens (375 and 1440) in the folder, with one line each on
+the screen's job. "What to do next" then means where to start, and the proof and competitor checks do not apply.
+
 What the critic does (from the prompt):
 1. The 5-second test on the first screens: what it is, for whom, what to do next.
 2. Judges the site against the user's picks: what it took, where it went its own way, and whether it copied.

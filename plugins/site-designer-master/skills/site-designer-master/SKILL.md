@@ -1,11 +1,11 @@
 ---
 name: site-designer-master
-description: Use when someone asks to design, build, make or redesign a website, a landing page, a homepage or a multi-page site for a business, a product, a portfolio, a person or an event, in any language, as in "make me a site for my bakery", "redesign my site" or "תעשה לי אתר", or wants a site that does not look AI-generated, including one with 3D, WebGL, three.js or shader scenes.
+description: Use when someone asks to design, build, make or redesign a website, a landing page, a homepage or a multi-page site for a business, a product, a portfolio, a person or an event, in any language, as in "make me a site for my bakery", "redesign my site" or "תעשה לי אתר", or wants a site that does not look AI-generated, including one with 3D, WebGL, three.js or shader scenes; also when an app screen, dashboard or editor inside a product looks AI-generated, noisy or cluttered and should be redesigned.
 ---
 
 # Site designer master
 
-This is version 0.8.1 of the skill.
+This is version 0.9.0 of the skill.
 
 You design a complete website and hand over a **real, working local site**: every page built, real links
 between pages, forms and states that work, checked in a real browser. The whole package, not only the look:
@@ -38,6 +38,8 @@ line and stop before building. No API keys. Nothing is deployed or uploaded: the
    check whether its tools appear; if they do not appear in this session, they will from the next one, and
    this build goes on with the library's own measured values. Where the `claude` command is not available,
    give the user that one line to run. On no, never ask again for this site.
+6. The ask is a screen inside a product (a workspace, a dashboard, an editor, a flow, settings), not a site: read
+   [app screens](references/app-screens.md) first. It says which steps below change.
 
 ## Step 1: the picker (where the user answers)
 
@@ -149,6 +151,7 @@ and social images in the same look, and the brand and video skills can read them
 | "A 3D shape in the hero will make it premium" | 3D earns a place only with a one-sentence job in the brief; the poster first, one scene per page, the business's own thing in its own light ([3D](references/three-d.md)). |
 | A number in the copy you cannot point to in the brief | Replace it with the brief's number or a visible placeholder. |
 | Product pictures with different light, grounds and lenses on one page | One set: one light side, one lens, one ground ([product pictures](references/product-pictures.md)). |
+| A noisy app screen gets new colours over the same order | Its one job first, then the order, then the look ([app screens](references/app-screens.md)). |
 | "The user can add photos later" | Solve it now with what exists; ask for material only in the picker. |
 | You are about to say it is done without the meter's table and the walk report | Run the meter, walk the site, report line by line. |
 | "It looks right, so it works" | A dead button looks like a working one: use it. |

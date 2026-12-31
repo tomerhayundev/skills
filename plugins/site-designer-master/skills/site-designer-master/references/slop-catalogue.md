@@ -42,6 +42,19 @@ Cream ground with a serif and a terracotta accent; near-black with one neon acce
 hairlines with an italic serif and tracked small labels; flat saturated colour with hard offset shadows; the
 "product card kit" of rounded panels, icon tiles and pill badges. Allowed when the user picked it.
 
+## Tells of a generated app screen (self-check, not rules)
+
+| Tell | Fill |
+| --- | --- |
+| a coloured stripe down the side of every row or card | nothing, or the one row that needs attention marked |
+| a badge on every row, a cloud of pills | a badge on the exception only; the rest as plain rows |
+| a row of number tiles above a list | the list first; a number only when it changes what people do |
+| a sparkle icon on everything automatic | the verb ("Shorten", "Translate") |
+| a "live" dot beside something that is not happening now | no dot |
+| a window opened from a window | choose inside the field, or a page |
+
+More on screens: [app screens](app-screens.md).
+
 ## Defaults where good sources disagree
 
 - Gradients: no hue-to-hue or decorative washes; functional scrims over photos and real materials are fine.
